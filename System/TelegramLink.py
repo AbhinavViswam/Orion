@@ -1,5 +1,5 @@
 """
-Orion from anywhere, through a Telegram bot of the user's own (the same remote JARVIS has on the phone).
+Orion from anywhere, through a Telegram bot of the user's own (the same remote Ryu has on the phone).
 
 The user makes a bot with @BotFather and gives Orion its token (Settings › Plugins › Telegram). From then on a
 message to that bot is a request done on the laptop, and the answer comes back as a message. Orion asks Telegram

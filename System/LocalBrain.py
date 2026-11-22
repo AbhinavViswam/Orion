@@ -1,5 +1,5 @@
 """
-The laptop's own brain: Gemma 4 E2B (4-bit) through Ollama, like JARVIS's on-device brain.
+The laptop's own brain: Gemma 4 E2B (4-bit) through Ollama, like Ryu's on-device brain.
 
 ORION_LOCAL_BRAIN_PLAN.md has the why. In short:
     * Brain modes (⚙ › Brain): Auto (Gemini, and this when Gemini fails), On-device ("local":

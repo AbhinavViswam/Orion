@@ -1,7 +1,7 @@
 """
 Brain/Usage.py: how much Orion is used, for Settings › Usage.
 
-Two things are kept, the same as JARVIS on the phone:
+Two things are kept, the same as Ryu on the phone:
   * tokens and turns per day, from the usage Gemini reports with its replies
   * every tool call: which tool, how long it took, whether it worked
 

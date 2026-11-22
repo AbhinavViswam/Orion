@@ -1,6 +1,6 @@
-"""JARVIS Link (phone): Orion pairs with the 6-digit code, then its alerts and long jobs reach the phone's wait.
+"""Ryu Link (phone): Orion pairs with the 6-digit code, then its alerts and long jobs reach the phone's wait.
 
-Runs the real JARVIS Link code (../jarvis-link/jarvis_link.py) in this process, on a spare port, with its
+Runs the real Ryu Link code (../jarvis-link/jarvis_link.py) in this process, on a spare port, with its
 settings in a temp folder; Orion's PhoneLink.json goes to a temp folder too. Skipped if Link isn't next to Orion."""
 import os
 import sys
@@ -130,7 +130,7 @@ class TestPairingAndFrames(unittest.TestCase):
         bridge.Stop()
         self.assertTrue(bridge.connected)
         self.assertTrue(bridge.Status()[1])
-        self.assertEqual(bridge.Dot(), "link")             # no phone has checked in: JARVIS not running
+        self.assertEqual(bridge.Dot(), "link")             # no phone has checked in: Ryu not running
 
     def TestKnowsWhenJarvisRuns(self):
         self.Pair()
@@ -141,11 +141,11 @@ class TestPairingAndFrames(unittest.TestCase):
         self.assertIs(bridge.jarvis_on, False)
         self.assertEqual(bridge.Dot(), "link")
         self.assertIn("not running", bridge.JarvisWords())
-        self.L._phone_seen["t"] = time.time()               # the phone's watcher checked in: JARVIS is running
+        self.L._phone_seen["t"] = time.time()               # the phone's watcher checked in: Ryu is running
         bridge.ReadStatus()
         self.assertIs(bridge.jarvis_on, True)
         self.assertEqual(bridge.Dot(), "jarvis")
-        self.assertIn("JARVIS on the phone: running", bridge.Status()[0])
+        self.assertIn("Ryu on the phone: running", bridge.Status()[0])
         bridge._Set(False, "gone")                           # Link lost: not known
         self.assertIsNone(bridge.jarvis_on)
         self.assertEqual(bridge.Dot(), "down")

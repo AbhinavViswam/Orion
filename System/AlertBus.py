@@ -4,8 +4,8 @@ One line per place Orion has news for the user's phone:
     AlertBus.Alert("reminder", "Reminder", "Call the dentist")
     AlertBus.Work("dev:1", "the dev agent", "working")   # … later "done"
 
-Each kind has its own switch in Settings › Plugins › JARVIS Link (phone). Sent in the background, so the caller
-never waits on JARVIS Link; nothing happens when Orion isn't paired with Link. Never raises.
+Each kind has its own switch in Settings › Plugins › Ryu Link (phone). Sent in the background, so the caller
+never waits on Ryu Link; nothing happens when Orion isn't paired with Link. Never raises.
 """
 from __future__ import annotations
 

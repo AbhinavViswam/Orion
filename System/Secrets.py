@@ -1,5 +1,5 @@
 """
-Secrets kept with Windows' own encryption for this user (DPAPI): the Telegram bot token and the JARVIS Link key.
+Secrets kept with Windows' own encryption for this user (DPAPI): the Telegram bot token and the Ryu Link key.
 
 Stored as "dpapi:<base64>". "plain:<base64>" is what is left when DPAPI can't be used (not Windows, or it failed):
 it is only ever written with a warning printed, and read so an older save keeps working.

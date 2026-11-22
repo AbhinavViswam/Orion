@@ -1,4 +1,4 @@
-"""Orion and JARVIS together (Phase 4): "Hey JARVIS" turns let pass, quiet during calls, one briefing, the phone's
+"""Orion and Ryu together (Phase 4): "Hey Ryu" turns let pass, quiet during calls, one briefing, the phone's
 battery, the shared activity log, leaving home, and memory offered both ways but always reviewed. No phone,
 Link or model; files go to a temp folder and memory is a dict here."""
 import tempfile
@@ -70,7 +70,7 @@ class TestOneVoice(_Base):
         self.t.Handle({"type": "phone_listening"})
         self.assertTrue(self.t.PhoneTurn())
         self.assertEqual(self.live.interrupted, 1)
-        self.t.OnTurn("what's the weather")            # JARVIS's turn: not logged as a laptop request
+        self.t.OnTurn("what's the weather")            # Ryu's turn: not logged as a laptop request
         self.assertEqual(T.Activity(), [])
         self.t.Handle({"type": "phone_idle"})
         self.assertFalse(self.t.PhoneTurn())

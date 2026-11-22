@@ -1,4 +1,4 @@
-"""Orion and JARVIS talking out loud (System/Talk.py): the script, when they may talk, the turns with the phone,
+"""Orion and Ryu talking out loud (System/Talk.py): the script, when they may talk, the turns with the phone,
 stopping, and the moments Together starts. No phone, Link, voice or model: every one is a stand-in here."""
 import tempfile
 import threading
@@ -51,27 +51,27 @@ def Wait(cond, s=3.0):
 
 class TestScript(unittest.TestCase):
     def TestParseKeepsOnlyTheirLines(self):
-        s = K.Parse("Sure! Here it is:\n**JARVIS:** Evening, Orion.\nOrion: (grins) Welcome back, sir.\n"
+        s = K.Parse("Sure! Here it is:\n**Ryu:** Evening, Orion.\nOrion: (grins) Welcome back, sir.\n"
                     "Narrator: they smile\n- jarvis - Quite.")
-        self.assertEqual(s, [("JARVIS", "Evening, Orion."), ("Orion", "Welcome back, sir."), ("JARVIS", "Quite.")])
+        self.assertEqual(s, [("Ryu", "Evening, Orion."), ("Orion", "Welcome back, sir."), ("Ryu", "Quite.")])
         self.assertTrue(K.Good(s))
-        self.assertFalse(K.Good([("JARVIS", "a"), ("JARVIS", "b")]))
+        self.assertFalse(K.Good([("Ryu", "a"), ("Ryu", "b")]))
 
     def TestTheyNeverCallEachOtherSir(self):
-        s = K.Parse("JARVIS: Orion, sir, I've learned he walks at six.\nOrion: Noted, JARVIS, sir.\n"
-                    "Orion: Good evening sir, JARVIS.\nJARVIS: Enjoy the walk, sir.")
-        self.assertEqual(s, [("JARVIS", "Orion, I've learned he walks at six."), ("Orion", "Noted, JARVIS."),
-                             ("Orion", "Good evening JARVIS."), ("JARVIS", "Enjoy the walk, sir.")])
+        s = K.Parse("Ryu: Orion, sir, I've learned he walks at six.\nOrion: Noted, Ryu, sir.\n"
+                    "Orion: Good evening sir, Ryu.\nRyu: Enjoy the walk, sir.")
+        self.assertEqual(s, [("Ryu", "Orion, I've learned he walks at six."), ("Orion", "Noted, Ryu."),
+                             ("Orion", "Good evening Ryu."), ("Ryu", "Enjoy the walk, sir.")])
         self.assertIn("NEVER \"sir\"", K.SYSTEM)
 
     def TestParseCutsLongAndMany(self):
-        s = K.Parse("\n".join(f"Orion: {'word ' * 50}" if i == 0 else f"JARVIS: line {i}" for i in range(9)))
+        s = K.Parse("\n".join(f"Orion: {'word ' * 50}" if i == 0 else f"Ryu: line {i}" for i in range(9)))
         self.assertEqual(len(s), K.MAX_LINES)
         self.assertLessEqual(len(s[0][1].split()), K.MAX_WORDS)
 
     def TestTemplatesUseOnlyTheFacts(self):
         call = K.Template("call", {"caller": "Rahul"})
-        self.assertEqual(call[0], ("JARVIS", "Orion, Rahul is calling."))
+        self.assertEqual(call[0], ("Ryu", "Orion, Rahul is calling."))
         brief = K.Template("briefing", {"battery": 34, "unread": 2})
         self.assertIn("34 percent", brief[1][1])
         self.assertIn("2 unread messages", brief[1][1])
@@ -93,7 +93,7 @@ class TestScript(unittest.TestCase):
 
     def TestBrainFirstTemplateIfItWritesNonsense(self):
         with mock.patch.object(K, "_Private", lambda: False), mock.patch.object(K, "_Local", lambda *a: None), \
-             mock.patch.object(K, "_Gemini", lambda *a: "JARVIS: Evening, Orion.\nOrion: Welcome home, sir."):
+             mock.patch.object(K, "_Gemini", lambda *a: "Ryu: Evening, Orion.\nOrion: Welcome home, sir."):
             self.assertEqual(K.Write("welcome", {})[1], ("Orion", "Welcome home, sir."))
         with mock.patch.object(K, "_Private", lambda: False), mock.patch.object(K, "_Local", lambda *a: None), \
              mock.patch.object(K, "_Gemini", lambda *a: "I can't do that."):
@@ -148,7 +148,7 @@ class TestWhen(_Base):
         self.assertEqual(self.k.CanTalk("memory"), (False, "nobody at the laptop"))
         self.assertTrue(self.k.CanTalk("leaving")[0])           # you just locked it: that's the point
         self.present, self.jarvis = True, False
-        self.assertEqual(self.k.CanTalk("memory"), (False, "JARVIS isn't running"))
+        self.assertEqual(self.k.CanTalk("memory"), (False, "Ryu isn't running"))
         self.jarvis = True
         self.together.call_muted = True
         self.assertFalse(self.k.CanTalk("memory")[0])
@@ -174,24 +174,24 @@ class TestWhen(_Base):
 class TestTurns(_Base):
     def TestTheyTakeTurns(self):
         self.PhoneAnswers()
-        self.assertTrue(self.k.Perform([("JARVIS", "Evening, Orion."), ("Orion", "Welcome back, sir."),
-                                        ("JARVIS", "Good to be home.")], "welcome"))
+        self.assertTrue(self.k.Perform([("Ryu", "Evening, Orion."), ("Orion", "Welcome back, sir."),
+                                        ("Ryu", "Good to be home.")], "welcome"))
         lines = [f for kind, f in self.sent if kind == "talk_line"]
         self.assertEqual([(f["n"], f["text"]) for f in lines], [(0, "Evening, Orion."), (2, "Good to be home.")])
         self.assertEqual(self.spoken, ["Welcome back, sir."])
         self.assertEqual(self.sent[-1][0], "talk_end")
         self.assertFalse(self.live._talking)                     # the microphone is back
-        self.assertIn("SYS: JARVIS: Evening, Orion.", self.live.ui.log)
+        self.assertIn("SYS: Ryu: Evening, Orion.", self.live.ui.log)
 
     def TestAPhoneThatCantSpeakEndsIt(self):
         self.PhoneAnswers(ok=False)
-        self.assertFalse(self.k.Perform([("JARVIS", "Hello."), ("Orion", "Hi.")], "asked"))
+        self.assertFalse(self.k.Perform([("Ryu", "Hello."), ("Orion", "Hi.")], "asked"))
         self.assertEqual(self.spoken, [])
 
     def TestStopFromThePhone(self):
         holding = threading.Event()
         self.k.speak = lambda text: holding.wait(2) or True
-        t = threading.Thread(target=lambda: self.k.Perform([("Orion", "One."), ("JARVIS", "Two.")], "asked"))
+        t = threading.Thread(target=lambda: self.k.Perform([("Orion", "One."), ("Ryu", "Two.")], "asked"))
         t.start()
         self.assertTrue(Wait(lambda: self.k.talk_id))
         self.k.Handle({"type": "talk_stop", "talk": self.k.talk_id})
@@ -276,7 +276,7 @@ class TestFromTogether(unittest.TestCase):
 
     def TestBackHomeOnlyAfterLeaving(self):
         self.t.On_home({"at_home": True})
-        self.assertEqual(self.moments, [])                       # JARVIS just started: not a welcome
+        self.assertEqual(self.moments, [])                       # Ryu just started: not a welcome
         self.t.On_home({"at_home": False})
         T.AddActivity("laptop", "flights to Delhi")
         self.t.On_home({"at_home": True})

@@ -1,6 +1,6 @@
 """
-Ask the phone (Phase 3 of the Orion ⇄ JARVIS bridge): Orion asks JARVIS on the user's phone to do something,
-through JARVIS Link. The phone decides: every kind of request has its own switch there (off until the user turns
+Ask the phone (Phase 3 of the Orion ⇄ Ryu bridge): Orion asks Ryu on the user's phone to do something,
+through Ryu Link. The phone decides: every kind of request has its own switch there (off until the user turns
 it on, except notifications), and risky steps are confirmed on the phone or by a click on Orion's banner.
 
 Quick things answer in the tool call. Slow ones (a goal on the phone's apps) answer "the phone is on it", and the
@@ -20,7 +20,7 @@ OUTSIDE = {"messages", "read", "do", "text"}
 PLUGIN = {
     "name": "ask_phone",
     "description": (
-        "Ask JARVIS on the user's phone to do something, through JARVIS Link. action: 'battery' (phone battery); "
+        "Ask Ryu on the user's phone to do something, through Ryu Link. action: 'battery' (phone battery); "
         "'ring' / 'stop_ring' (find my phone); 'messages' (recent notifications, only when the user asks); "
         "'remind' (text + at, local ISO time like 2026-10-30T18:00, a reminder ON THE PHONE); 'open' (url, opens "
         "a link or map on the phone); 'text' (to + message + app sms|whatsapp: the phone asks the user to confirm "

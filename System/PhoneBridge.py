@@ -1,8 +1,8 @@
 """
-Orion ⇄ JARVIS Link: how Orion reaches the user's phone.
+Orion ⇄ Ryu Link: how Orion reaches the user's phone.
 
-JARVIS Link (jarvis-link/jarvis_link.py) runs on this same PC and already talks to JARVIS on the phone. Orion pairs
-with Link once: Link shows a 6-digit code (Connect Orion…), the user types it into Settings › Plugins › JARVIS Link
+Ryu Link (jarvis-link/jarvis_link.py) runs on this same PC and already talks to Ryu on the phone. Orion pairs
+with Link once: Link shows a 6-digit code (Connect Orion…), the user types it into Settings › Plugins › Ryu Link
 (phone), and both sides make a key from a fresh X25519 exchange plus the code. After that every frame is sealed
 with that key (AES-256-GCM), the same way the phone's are. The key is kept in Config/PhoneLink.json (git-ignored),
 encrypted with Windows' own encryption for this user (DPAPI, System/Secrets.py).
@@ -36,7 +36,7 @@ STORE = CONFIG_DIR / "PhoneLink.json"
 WAIT_S = 20                    # Orion's long wait for work from the phone (Link caps it at 25)
 BACKOFF_S = (30, 60, 120, 240, 300)
 CARD_EVERY_S = 300             # the card is sent again this often, and at once when muted / speaking change
-STATUS_EVERY_S = 30            # Link's status (is JARVIS running on the phone?) is asked this often
+STATUS_EVERY_S = 30            # Link's status (is Ryu running on the phone?) is asked this often
 MAX_FRAME = 8 * 1024 * 1024    # a reply bigger than this isn't Link's
 GARBLED_MAX = 3                # replies in a row that won't open before the pairing is treated as gone
 # Confirmations answered only at the laptop: what they approve (new code) is shown only there.
@@ -47,7 +47,7 @@ _lock = threading.Lock()
 
 
 class LinkDown(Exception):
-    """JARVIS Link isn't running (or isn't answering)."""
+    """Ryu Link isn't running (or isn't answering)."""
 
 
 class NotPaired(Exception):
@@ -96,7 +96,7 @@ def Save(d: Optional[dict]) -> None:
             STORE.parent.mkdir(parents=True, exist_ok=True)
             tmp = STORE.with_suffix(".tmp")
             if ":" not in str(d.get("key") or ":"):
-                d = {**d, "key": Secrets.Protect(base64.b64decode(d["key"]), "Orion JARVIS Link key")}
+                d = {**d, "key": Secrets.Protect(base64.b64decode(d["key"]), "Orion Ryu Link key")}
             tmp.write_text(json.dumps(d, indent=2), "utf-8")
             tmp.replace(STORE)
 
@@ -161,12 +161,12 @@ def _Key(shared: bytes, code: str) -> bytes:
 # ── pairing ─────────────────────────────────────────────────────────────────
 
 PAIR_ERRORS = {
-    "code": "That code didn't match. Check the one in JARVIS Link.",
-    "cancelled": "That code was cancelled after too many wrong tries. Click Connect Orion… in JARVIS Link for a new one.",
-    "none": "JARVIS Link isn't showing a code. Click Connect Orion… in JARVIS Link first.",
-    "bad": "JARVIS Link didn't accept the request. Update JARVIS Link and try again.",
+    "code": "That code didn't match. Check the one in Ryu Link.",
+    "cancelled": "That code was cancelled after too many wrong tries. Click Connect Orion… in Ryu Link for a new one.",
+    "none": "Ryu Link isn't showing a code. Click Connect Orion… in Ryu Link first.",
+    "bad": "Ryu Link didn't accept the request. Update Ryu Link and try again.",
 }
-LINK_DOWN = "JARVIS Link isn't running. Start it from its tray icon or start.bat, then try again."
+LINK_DOWN = "Ryu Link isn't running. Start it from its tray icon or start.bat, then try again."
 
 
 def Pair(code: str, name: str = "Orion") -> tuple[bool, str]:
@@ -175,7 +175,7 @@ def Pair(code: str, name: str = "Orion") -> tuple[bool, str]:
     from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
     code = "".join(ch for ch in str(code or "") if ch.isdigit())
     if len(code) != 6:
-        return False, "Type the 6-digit code that JARVIS Link shows."
+        return False, "Type the 6-digit code that Ryu Link shows."
     try:
         hello = _Call({"t": "hello"})
         mine = X25519PrivateKey.generate()
@@ -195,7 +195,7 @@ def Pair(code: str, name: str = "Orion") -> tuple[bool, str]:
     Save({"link_id": link_id, "key": base64.b64encode(key).decode(), "pc_name": str(body.get("pc_name", "")),
           "paired_at": int(time.time())})
     BRIDGE.OnPaired()
-    return True, f"Connected to JARVIS Link on {body.get('pc_name') or 'this PC'}."
+    return True, f"Connected to Ryu Link on {body.get('pc_name') or 'this PC'}."
 
 
 def Unpair() -> str:
@@ -206,7 +206,7 @@ def Unpair() -> str:
         pass
     Save(None)
     BRIDGE.OnUnpaired("Disconnected.")
-    return "Disconnected from JARVIS Link."
+    return "Disconnected from Ryu Link."
 
 
 def Sealed(op: str, timeout: float = 8, **fields) -> dict:
@@ -240,7 +240,7 @@ class Bridge:
         self.connected = False
         self.note = ""                 # why it isn't connected, for the settings page
         self.phones = 0
-        # JARVIS running on the phone: Link says so while the phone checks in with it (it does while JARVIS runs).
+        # Ryu running on the phone: Link says so while the phone checks in with it (it does while Ryu runs).
         # None: not known (Link not reached, or an older Link that doesn't say).
         self.jarvis_on: Optional[bool] = None
         self._status_at = 0.0
@@ -282,7 +282,7 @@ class Bridge:
         self._Set(False, note)
 
     def ReadStatus(self) -> None:
-        """Link's status: how many phones are paired, and whether JARVIS is running on one now."""
+        """Link's status: how many phones are paired, and whether Ryu is running on one now."""
         data = Sealed("status").get("data") or {}
         self.phones = int(data.get("phones", 0) or 0)
         listening = data.get("jarvis_running", data.get("phone_listening"))
@@ -344,7 +344,7 @@ class Bridge:
                 if garbled >= GARBLED_MAX and Load():
                     garbled = 0
                     Save(None)
-                    self._Set(False, "JARVIS Link's replies stopped matching the pairing. Connect again with a new code.")
+                    self._Set(False, "Ryu Link's replies stopped matching the pairing. Connect again with a new code.")
                     continue
                 self._Set(False, f"Link error: {e}")
                 delay = BACKOFF_S[min(fails, len(BACKOFF_S) - 1)]
@@ -354,12 +354,12 @@ class Bridge:
             except NotPaired:
                 if Load():  # not our own Disconnect: Link forgot us (or its folder was reset)
                     Save(None)
-                    self._Set(False, "Disconnected by JARVIS Link. Connect again with a new code.")
+                    self._Set(False, "Disconnected by Ryu Link. Connect again with a new code.")
             except Exception as e:
                 was = self.connected
                 self._Set(False, LINK_DOWN if isinstance(e, LinkDown) else f"Link error: {e.__class__.__name__}")
                 if was:
-                    print(f"[PhoneBridge] lost JARVIS Link: {e}")
+                    print(f"[PhoneBridge] lost Ryu Link: {e}")
                 delay = BACKOFF_S[min(fails, len(BACKOFF_S) - 1)]
                 fails += 1
                 self._wake.wait(delay)
@@ -367,7 +367,7 @@ class Bridge:
 
     def _Watch(self) -> None:
         """Sends the card again when muted / speaking change (at most every 2 s), and every few minutes; asks
-        Link's status every half minute (is JARVIS running on the phone)."""
+        Link's status every half minute (is Ryu running on the phone)."""
         while not self._stop.is_set():
             time.sleep(2)
             if not self.connected:
@@ -382,7 +382,7 @@ class Bridge:
                 try:
                     self.ReadStatus()
                 except Exception:
-                    # Link went away: the main loop notices and reconnects; until then JARVIS is not known.
+                    # Link went away: the main loop notices and reconnects; until then Ryu is not known.
                     self.jarvis_on = None
                     self._status_at = time.time()
 
@@ -486,19 +486,19 @@ class Bridge:
             return (self.note or "Not connected"), False
         if self.connected:
             phones = f" · {self.phones} phone{'s' if self.phones != 1 else ''} paired" if self.phones else ""
-            return f"Connected to JARVIS Link on {d.get('pc_name') or 'this PC'}{phones}{self.JarvisWords()}", True
-        return (self.note or "Connecting to JARVIS Link…"), False
+            return f"Connected to Ryu Link on {d.get('pc_name') or 'this PC'}{phones}{self.JarvisWords()}", True
+        return (self.note or "Connecting to Ryu Link…"), False
 
     def JarvisWords(self) -> str:
-        """' · JARVIS on the phone: running' (or 'not running'); '' when not known."""
+        """' · Ryu on the phone: running' (or 'not running'); '' when not known."""
         if self.jarvis_on is None:
             return ""
-        return " · JARVIS on the phone: " + ("running" if self.jarvis_on else
+        return " · Ryu on the phone: " + ("running" if self.jarvis_on else
                                               "not running (or the phone can't reach this PC)")
 
     def Dot(self) -> Optional[str]:
-        """The top bar's link dot: None (never paired, hidden), 'jarvis' (JARVIS running on the phone), 'link'
-        (Link connected, JARVIS not running or not known), 'down' (paired but Link not reachable)."""
+        """The top bar's link dot: None (never paired, hidden), 'jarvis' (Ryu running on the phone), 'link'
+        (Link connected, Ryu not running or not known), 'down' (paired but Link not reachable)."""
         if not Load():
             return None
         if not self.connected:
@@ -564,11 +564,11 @@ PHONE_FINAL = {"completed", "failed", "canceled"}
 def AskPhone(action: str, args: Optional[dict] = None, wait_s: float = 20) -> dict:
     """Phase 3: a task for the phone. {state, text, data, id}; state 'failed' with words when it can't go."""
     if not Load():
-        return {"state": "failed", "text": "Orion isn't connected to JARVIS Link, so it can't reach the phone.", "data": {}}
+        return {"state": "failed", "text": "Orion isn't connected to Ryu Link, so it can't reach the phone.", "data": {}}
     try:
         r = Sealed("phone_ask", timeout=wait_s + 10, action=action, args=args or {}, wait_s=wait_s)
     except NotPaired:
-        return {"state": "failed", "text": "JARVIS Link has forgotten Orion. Connect again in Settings › Plugins.", "data": {}}
+        return {"state": "failed", "text": "Ryu Link has forgotten Orion. Connect again in Settings › Plugins.", "data": {}}
     except Exception:
         return {"state": "failed", "text": LINK_DOWN, "data": {}}
     if not r.get("ok"):
@@ -593,7 +593,7 @@ def PhoneConfirmAnswer(qid: str, yes: bool) -> bool:
 def SendToPhone(title: str, text: str, url: str = "", path: str = "") -> str:
     """A5: a note, a link or a file on the phone. Words for the model to say."""
     if not Load():
-        return "Orion isn't connected to JARVIS Link, so it can't reach the phone. Connect it in Settings › Plugins."
+        return "Orion isn't connected to Ryu Link, so it can't reach the phone. Connect it in Settings › Plugins."
     file = None
     if path:
         p = Path(path).expanduser()
@@ -604,13 +604,13 @@ def SendToPhone(title: str, text: str, url: str = "", path: str = "") -> str:
         except Exception:
             return LINK_DOWN
         if not r.get("ok"):
-            return f"JARVIS Link wouldn't send that file: {r.get('text')}"
+            return f"Ryu Link wouldn't send that file: {r.get('text')}"
         file = r["data"]
     if not (text or url or file):
         return "Nothing to send."
     ok = Push("note", title or "From Orion", text or (file or {}).get("name", "") or url, url=url, file=file)
     if not ok:
-        return LINK_DOWN if not BRIDGE.connected else "That didn't reach JARVIS Link. Try again."
+        return LINK_DOWN if not BRIDGE.connected else "That didn't reach Ryu Link. Try again."
     return "Sent to your phone."
 
 

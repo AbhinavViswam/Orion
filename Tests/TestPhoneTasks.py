@@ -1,6 +1,6 @@
 """Requests from the phone: the desk runner (with a stand-in model and tools), lookups, controls, handoff,
 cancelling, and Orion's confirmations reaching the phone. Then the whole road once: a pretend phone asks through
-the real JARVIS Link code, Orion's bridge picks it up and answers. No real model, voice or Link is used."""
+the real Ryu Link code, Orion's bridge picks it up and answers. No real model, voice or Link is used."""
 import os
 import sys
 import tempfile

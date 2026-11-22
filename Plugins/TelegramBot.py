@@ -1,5 +1,5 @@
 """
-Telegram: use Orion from anywhere through a Telegram bot of your own, like JARVIS's Telegram remote on the phone.
+Telegram: use Orion from anywhere through a Telegram bot of your own, like Ryu's Telegram remote on the phone.
 The bot itself (pairing, listening, answering, confirmations, alerts) lives in System/TelegramLink.py; this file is
 the settings section (token box, Pair / Unpair, switches) and a small tool so "is my Telegram bot on?" and "set up
 the Telegram bot" have an answer.
@@ -18,7 +18,7 @@ PLUGIN_SETTINGS = {
         {"key": "token", "label": "Bot token", "type": "password", "save": False,
          "placeholder": "123456789:AA… from @BotFather",
          "hint": "Make a bot with @BotFather in Telegram (/newbot) and paste its token here. Give Orion its own bot, "
-                 "not JARVIS's: only one can listen. The button saves a token whenever one is typed here."},
+                 "not Ryu's: only one can listen. The button saves a token whenever one is typed here."},
         {"key": "details", "label": "Send private answers here", "type": "toggle", "default": False,
          "hint": "While private mode is on, answers it keeps from Gemini (and screenshots) stay on the laptop "
                  "unless this is on"},

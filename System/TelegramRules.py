@@ -1,5 +1,5 @@
 """
-The rules of Orion's Telegram bot, with no network and no Qt in them (the same rules as JARVIS's remote on the
+The rules of Orion's Telegram bot, with no network and no Qt in them (the same rules as Ryu's remote on the
 phone, jarvis-android/.../remote/RemoteRules.kt): who is listened to, what is too old to act on, what a "yes"
 means, and how Telegram's answers are read.
 

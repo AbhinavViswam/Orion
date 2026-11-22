@@ -4,7 +4,7 @@ Brain/Rules.py: learning from corrections.
 When you correct how Orion does something ("from now on, call me boss",
 "never read my emails out loud", "stop saying sir"), the correction is kept as
 a standing RULE and put into every conversation, so you say it once instead of
-every time. The same design as JARVIS on the phone (memory/LearnedRules.kt and
+every time. The same design as Ryu on the phone (memory/LearnedRules.kt and
 tools/builtin/LearnRuleTool.kt).
 
 Rules live in long-term memory under the "rules" category, so Settings ›

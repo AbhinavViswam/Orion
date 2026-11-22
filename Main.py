@@ -566,7 +566,7 @@ class OrionLive:
         self._loop                     = None
         self._is_speaking         = False
         self._speaking_lock       = threading.Lock()
-        self._talking             = False   # Orion and JARVIS talking out loud (System/Talk.py): mic not sent
+        self._talking             = False   # Orion and Ryu talking out loud (System/Talk.py): mic not sent
         self._interrupts          = 0       # counts clicks that stopped speech (a talk line checks it)
         self._talk                = None    # System/Talk.py, once the phone bridge is up
         self._pending_vision       = None    # (img_bytes, mime_type, question, angle) to inject after tool response
@@ -684,7 +684,7 @@ class OrionLive:
         self.ui.get_plugin_settings = self._plugin_registry.SettingsSchemas  # ⚙ settings tab
         self.ui.request_say = self.PluginSay   # plugins: mid-task speech channel
 
-        # JARVIS Link (phone): connects in the background if Orion has been paired; never blocks or fails startup.
+        # Ryu Link (phone): connects in the background if Orion has been paired; never blocks or fails startup.
         try:
             from System.PhoneTasks import PhoneTasks
             from System.Together import Together
@@ -750,7 +750,7 @@ class OrionLive:
         threading.Thread(target=Work, daemon=True, name=f"say-aside-{tag.lower()}").start()
 
     def PhoneTurn(self) -> bool:
-        """True while "Hey JARVIS…" said at the desk is the phone's turn (System/Together.py, D1)."""
+        """True while "Hey Ryu…" said at the desk is the phone's turn (System/Together.py, D1)."""
         return self._together is not None and self._together.PhoneTurn()
 
     def GiveBriefingNow(self) -> None:
@@ -1099,7 +1099,7 @@ class OrionLive:
             self._interrupted = True
         self._interrupts += 1
         if self._talk is not None:
-            self._talk.Stop()          # a talk with JARVIS stops too
+            self._talk.Stop()          # a talk with Ryu stops too
         q = self.audio_in_queue
         if q:
             drained = 0
@@ -1383,7 +1383,7 @@ class OrionLive:
         return reply
 
     def SpeakLine(self, text: str, timeout: float = 40.0) -> bool:
-        """One of Orion's lines in a talk with JARVIS (System/Talk.py), in Orion's own voice (Piper, else the
+        """One of Orion's lines in a talk with Ryu (System/Talk.py), in Orion's own voice (Piper, else the
         Windows voice), through the same speaker queue so the reactor moves. Blocks until it has played; False
         when it couldn't be said or a click stopped it. From a worker thread, never the event loop."""
         loop, q = self._loop, self.audio_in_queue
@@ -1790,7 +1790,7 @@ class OrionLive:
 
             # Hold to speak works through mute itself: the chord unmutes and
             # releasing it mutes, so the check below covers it. While Orion and
-            # JARVIS talk out loud, JARVIS's voice is not sent to the model.
+            # Ryu talk out loud, Ryu's voice is not sent to the model.
             if not self.ui.muted and not self._talking:
                 data = indata.tobytes()
                 loop.call_soon_threadsafe(
@@ -1986,7 +1986,7 @@ class OrionLive:
 
                     if response.data:
                         if self._interrupted or self.PhoneTurn():
-                            pass  # discard: interrupted, or "Hey JARVIS…" at the desk (the phone answers that one)
+                            pass  # discard: interrupted, or "Hey Ryu…" at the desk (the phone answers that one)
                         else:
                             if self._turn_done_event and self._turn_done_event.is_set():
                                 self._turn_done_event.clear()
@@ -2043,8 +2043,8 @@ class OrionLive:
 
                             full_out = " ".join(out_buf).strip()
                             if self.PhoneTurn() and full_out:
-                                # Kept as context, not said or logged as Orion's answer: JARVIS answered this one.
-                                self._session_log.append(f"({self._asst_name} let JARVIS answer)")
+                                # Kept as context, not said or logged as Orion's answer: Ryu answered this one.
+                                self._session_log.append(f"({self._asst_name} let Ryu answer)")
                                 full_out = ""
                             # Second line of defence: even if a repeat slips
                             # into a *fresh* buffer after a flush, never log the

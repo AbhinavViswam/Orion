@@ -1,7 +1,7 @@
 """
 System/FastCommands.py: everyday commands answered in milliseconds, with no
 model at all ("volume up", "mute", "take a screenshot", "open Spotify", "what
-time is it"). The same idea as JARVIS on the phone (brain/local/LocalIntents.kt).
+time is it"). The same idea as Ryu on the phone (brain/local/LocalIntents.kt).
 
 Deliberately strict. A match is a tool call made without asking, so the WHOLE
 phrase must be accounted for: every word is either what the command is about

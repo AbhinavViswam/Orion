@@ -2225,7 +2225,7 @@ class ProvidersOverlay(_HudOverlay):
         from System import LocalBrain
         w, lay = self._Box([_Caption("The laptop's own brain")])
         lay.addWidget(self._label(
-            "Gemma 4 E2B, the model JARVIS runs on the phone, on this laptop's graphics card. "
+            "Gemma 4 E2B, the model Ryu runs on the phone, on this laptop's graphics card. "
             "Fast commands still answer first. It has a small set of tools and says "
             "\"I have limited tool access right now\" for the rest.", 8, C.TEXT_DIM))
         if self._mode == "local":
@@ -3719,7 +3719,7 @@ class _AccentSwatch(QWidget):
 
 class LookPage(QWidget):
     """Names and the colour. Names save when you leave the box; a colour is
-    applied the moment it is tapped, the same swatches as JARVIS on the phone."""
+    applied the moment it is tapped, the same swatches as Ryu on the phone."""
 
     def __init__(self, window, parent=None):
         super().__init__(parent)
@@ -3949,7 +3949,7 @@ class MemoryPage(QWidget):
         col.addWidget(_Text(r["value"], 9, C.TEXT_MED, wrap=True))
         group = dict(_MEMORY_GROUPS).get(r["category"], r["category"].capitalize())
         when = _FriendlyDay(r.get("updated", ""))
-        where = "  ·  from JARVIS" if r.get("source") == "jarvis" else ""
+        where = "  ·  from Ryu" if r.get("source") == "jarvis" else ""
         col.addWidget(_Text(group + (f"  ·  {when}" if when else "") + where, 8, C.TEXT_DIM))
         h.addLayout(col, 1)
         rm = QPushButton("Forget")
@@ -4125,7 +4125,7 @@ class PluginsPage(QWidget):
             label = field.get("label") or key
             stored = values.get(key, field.get("default"))
             if ftype == "status":
-                # Read-only, kept up to date by the plugin's own get(): "Connected to JARVIS Link".
+                # Read-only, kept up to date by the plugin's own get(): "Connected to Ryu Link".
                 if not callable(field.get("get")):
                     continue
                 text, ok = self._Call(field["get"])
@@ -5502,14 +5502,14 @@ class MainWindow(QMainWindow):
         lay.addWidget(gauges)
         lay.addSpacing(22)
 
-        # JARVIS on the phone: "● JARVIS", shown only while JARVIS is running there (the phone's own chip
+        # Ryu on the phone: "● Ryu", shown only while Ryu is running there (the phone's own chip
         # shows "● ORION" the same way). Nothing at all otherwise.
         self._link_dot = _ClickArea()
         self._link_dot.setFixedHeight(22)
         self._link_dot.clicked.connect(lambda: self.OpenSettings("plugins"))
         dl = QHBoxLayout(self._link_dot)
         dl.setContentsMargins(0, 0, 0, 0)
-        self._link_dot_lbl = QLabel("●  JARVIS")
+        self._link_dot_lbl = QLabel("●  Ryu")
         lf = QFont(UI_FONT, 7, QFont.Weight.DemiBold)
         lf.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1)
         self._link_dot_lbl.setFont(lf)
@@ -5610,7 +5610,7 @@ class MainWindow(QMainWindow):
             # Colours read now, so a theme or accent change since startup is used.
             self._link_dot_lbl.setStyleSheet(f"color: {C.GREEN}; background: transparent; border: 1px solid {C.GREEN_D};"
                                              f" border-radius: 9px; padding: 2px 8px;")
-            dot.setToolTip("JARVIS on the phone: running — click for settings")
+            dot.setToolTip("Ryu on the phone: running — click for settings")
 
     def BuildRightPanel(self) -> QWidget:
         """The full conversation and the file drop, in a drawer that slides in
@@ -6798,7 +6798,7 @@ class MainWindow(QMainWindow):
         return page
 
     def BuildPrivacyPage(self, parent):
-        """Private mode, like the phone's (Brain/Privacy.py). Linked with JARVIS, both follow the newest change."""
+        """Private mode, like the phone's (Brain/Privacy.py). Linked with Ryu, both follow the newest change."""
         from Brain import Privacy
         from System import LocalBrain
         page = QWidget(parent)
@@ -6825,7 +6825,7 @@ class MainWindow(QMainWindow):
         c.addWidget(_SettingRow(
             "Keep private things from Gemini",
             "While Gemini is the brain, the things below never reach it: Orion reads them out in its own voice "
-            "on the laptop, and Gemini only hears that it was read privately. Linked with JARVIS, the phone "
+            "on the laptop, and Gemini only hears that it was read privately. Linked with Ryu, the phone "
             "follows this switch too.", on))
         if LocalBrain.Mode() == "local":
             c.addWidget(_Hint("You're On-device (⚙ › Brain), so nothing goes to Gemini at all."))
@@ -6835,7 +6835,7 @@ class MainWindow(QMainWindow):
         c.addWidget(_Caption("Never sent to Gemini"))
         for line in ("Messages the call secretary took, and the recording itself",
                      "Your phone's notifications, screens and where it is",
-                     "The shared activity log of Orion and JARVIS",
+                     "The shared activity log of Orion and Ryu",
                      "The kinds of memory ticked below"):
             c.addWidget(_Hint("•  " + line))
         lay.addWidget(card)

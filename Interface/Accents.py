@@ -1,5 +1,5 @@
 """
-Interface/Accents.py: the colours you can give Orion, the same set as JARVIS
+Interface/Accents.py: the colours you can give Orion, the same set as Ryu
 on the phone (jarvis-android ui/theme/Accent.kt and Living.kt).
 
 Three kinds:

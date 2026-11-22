@@ -1,5 +1,5 @@
 """
-Private mode, like JARVIS's on the phone (ORION_LOCAL_BRAIN_PLAN.md §6, P2).
+Private mode, like Ryu's on the phone (ORION_LOCAL_BRAIN_PLAN.md §6, P2).
 
 While Gemini is the brain and private mode is on, private things never reach Gemini:
     * the private kinds of memory are left out of its instructions, and recall_memory splits them off;

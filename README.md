@@ -105,8 +105,8 @@ Gemini writes the message down. "What messages did I get?" reads past notes, sav
 `Config/CallSecretary/`.
 
 **Telegram** (plugin, `Plugins/TelegramBot.py`; the bot is `System/TelegramLink.py`). Message Orion from
-anywhere through a Telegram bot of your own, like JARVIS's Telegram remote:
-1. In Telegram, message @BotFather, send `/newbot`, and copy the token. Give Orion its own bot, not JARVIS's.
+anywhere through a Telegram bot of your own, like Ryu's Telegram remote:
+1. In Telegram, message @BotFather, send `/newbot`, and copy the token. Give Orion its own bot, not Ryu's.
 2. Paste it in Settings › Plugins › Telegram and press **Save token**.
 3. Send the 6-digit code it shows to your bot. Only that Telegram account is obeyed from then on.
 

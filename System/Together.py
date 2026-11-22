@@ -1,8 +1,8 @@
 """
-Orion and JARVIS together (Phase 4 of the bridge). News from the phone arrives as `phone_event` tasks through
-JARVIS Link (System/PhoneBridge.py); each kind has its own switch in Settings › Plugins › JARVIS Link (phone).
+Orion and Ryu together (Phase 4 of the bridge). News from the phone arrives as `phone_event` tasks through
+Ryu Link (System/PhoneBridge.py); each kind has its own switch in Settings › Plugins › Ryu Link (phone).
 
-  D1 phone_listening / phone_idle   both hear, the one you name answers. "Hey JARVIS…" at the desk: Orion lets
+  D1 phone_listening / phone_idle   both hear, the one you name answers. "Hey Ryu…" at the desk: Orion lets
                                     that turn pass (its reply is dropped, the words stay as context) until
                                     phone_idle or 30 s. No microphone is ever held.
   D2 phone_call                     ringing or in a call: Orion stops talking and mutes; unmutes after, if it was
@@ -242,7 +242,7 @@ def _Merge(items: list[dict]) -> int:
             continue
         if have_key is not None and theirs <= mine:
             continue                               # Orion's is newer (a tie keeps Orion's)
-        # Orion set it itself (an exact time is known) less than a day before JARVIS changed it: ask the user.
+        # Orion set it itself (an exact time is known) less than a day before Ryu changed it: ask the user.
         if have_key is not None and src == "jarvis" and Source(have) == "orion" and stamps.get(k) \
                 and _Close(stamps[k], theirs):
             conflicts.append({"category": cat, "key": str(it["key"]), "mine": EntryValue(have), "theirs": value})
@@ -275,7 +275,7 @@ class Together:
         self.home_muted = False
         self.phone_state: dict = {}
         self._offered: dict[str, str] = {}
-        self.talk = None                          # System/Talk.py: talking out loud with JARVIS
+        self.talk = None                          # System/Talk.py: talking out loud with Ryu
         self.left_home_at = 0.0
 
     def Start(self) -> None:
@@ -307,7 +307,7 @@ class Together:
     def Handle(self, ev: dict) -> None:
         kind = str(ev.get("type"))
         if self.talk is not None:
-            self.talk.last_phone_event = time.time()   # the phone is there: JARVIS is running
+            self.talk.last_phone_event = time.time()   # the phone is there: Ryu is running
             if kind.startswith("talk_"):
                 self.talk.Handle(ev)
                 return
@@ -355,7 +355,7 @@ class Together:
     def On_briefing_handoff(self, ev) -> None:
         give = getattr(self.live, "GiveBriefingNow", None)
         if callable(give) and State().get("orion_briefed") != Today():
-            # Out loud first (JARVIS adds the phone's news), then the briefing; at once if they can't talk now.
+            # Out loud first (Ryu adds the phone's news), then the briefing; at once if they can't talk now.
             if self.talk is not None:
                 self.talk.Moment("briefing", self.talk.PhoneFacts(), after=give)
             else:
@@ -437,7 +437,7 @@ class Together:
             if not self.call_muted:
                 ui.SetMicMuted(False, "")
         # Back home: they greet each other once you're at the laptop (it waits up to 3 hours for that). Only after
-        # Orion saw the phone leave: JARVIS says "at home" each time it starts too.
+        # Orion saw the phone leave: Ryu says "at home" each time it starts too.
         if self.talk is not None and self.left_home_at:
             left, self.left_home_at = self.left_home_at, 0.0
             laptop = [r.get("line", "") for r in Activity()
@@ -455,7 +455,7 @@ class Together:
                 self.live.ui.WriteLog(f"SYS: Memory synced with your phone — {n} updated")
             except Exception:
                 pass
-        # Out loud: what JARVIS learned (not the whole list sent on connecting), and any disagreement.
+        # Out loud: what Ryu learned (not the whole list sent on connecting), and any disagreement.
         if self.talk is not None and not ev.get("first"):
             pairs, hidden = Speakable(LAST_LEARNED)
             if pairs or hidden:
@@ -527,11 +527,11 @@ class Together:
         self.SendLater("memory_offer", items=items + Tombstones(), first=True)
 
     def SyncNow(self) -> str:
-        """'Sync memory with JARVIS': send everything and ask for the phone's."""
+        """'Sync memory with Ryu': send everything and ask for the phone's."""
         if not self.send("memory_request"):
-            return "I couldn't reach the phone through JARVIS Link."
+            return "I couldn't reach the phone through Ryu Link."
         self.OfferAll()
-        return "Syncing memory with JARVIS on your phone. Both will have the same things."
+        return "Syncing memory with Ryu on your phone. Both will have the same things."
 
     def OfferChanges(self) -> int:
         """Every half minute: what Orion learned, changed or forgot since, to the phone (not what just came from

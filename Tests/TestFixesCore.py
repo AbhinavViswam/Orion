@@ -860,13 +860,13 @@ class TestPipeline(unittest.TestCase):
         eng.QueueGeneration = lambda: started.append(1)
 
         async def Go():
-            await eng.send_client_content(turns={"role": "user", "parts": [{"text": "JARVIS said hi"}]},
+            await eng.send_client_content(turns={"role": "user", "parts": [{"text": "Ryu said hi"}]},
                                           turn_complete=False)
             self.assertEqual((started, eng._history), ([], []))
             await eng.send_client_content(turns={"role": "user", "parts": [{"text": "hello"}]})
         asyncio.run(Go())
         self.assertEqual(started, [1])
-        self.assertEqual([h["content"] for h in eng._history], ["JARVIS said hi", "hello"])
+        self.assertEqual([h["content"] for h in eng._history], ["Ryu said hi", "hello"])
 
 
 # ── H18: call secretary ──────────────────────────────────────────────────────
