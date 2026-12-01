@@ -328,11 +328,32 @@ def _Rule(heard: str, names: tuple[str, ...]) -> Optional[Match]:
     return None
 
 
+def _Protocol(heard: str, names: tuple[str, ...]) -> Optional[Match]:
+    """ "Protocol black" / "code black off": one of the user's protocols (System/Protocols.py). Checked before the
+    negation test: "stop protocol black" ends it."""
+    try:
+        from System import Protocols
+        if not Protocols.PluginOn():
+            return None
+        hit = Protocols.Match(heard, Protocols.All(), tuple(names) + ("ryu",))
+    except Exception as e:
+        print(f"[FastCommands] protocols: {e}")
+        return None
+    if hit is None:
+        return None
+    p, off = hit
+    return Match("protocols", {"action": "off" if off else "run", "name": p["name"]}, lambda r: r,
+                 f"protocol {p['name']}{' off' if off else ''}")
+
+
 def Find(heard: str, names: tuple[str, ...] = ("orion",)) -> Optional[Match]:
     """The command in `heard`, or None when it should go to the model."""
     rule = _Rule(heard, names)
     if rule is not None:
         return rule
+    proto = _Protocol(heard, names)
+    if proto is not None:
+        return proto
     t = Normalize(heard, names)
     if not t or len(t.split()) > MAX_WORDS:
         return None

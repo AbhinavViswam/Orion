@@ -48,6 +48,9 @@ PLUGIN_SETTINGS = {
          "hint": "Everything either one learns is kept the same on both, automatically; the newest wins"},
         {"key": "privacy", "label": "One private mode with Ryu", "type": "toggle", "default": True,
          "hint": "Private mode and its kinds (⚙ › Privacy) stay the same on both; the newest change wins"},
+        {"key": "protocols", "label": "One protocols list with Ryu", "type": "toggle", "default": True,
+         "hint": "Protocols (⚙ › Protocols) made or changed on either reach the other; ones set to run on both "
+                 "do their share on each"},
         {"key": "talk", "label": "Talk out loud with Ryu", "type": "choice", "options": Talk.LEVELS,
          "default": Talk.DEFAULT_LEVEL,
          "hint": "Orion and Ryu speak to each other when they share something, only while you're at the "

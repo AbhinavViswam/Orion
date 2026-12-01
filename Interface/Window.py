@@ -3825,6 +3825,259 @@ def _FriendlyDay(stamp: str) -> str:
     return d.strftime("%d %b %Y") if d.year != _d.today().year else d.strftime("%d %b")
 
 
+class ProtocolsPage(QWidget):
+    """Protocols (System/Protocols.py): say one's name and its steps run at once, here and on the phone. List
+    them, make or change one (name, run on both, steps with where each runs), run, put back, delete."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setStyleSheet("background: transparent;")
+        self._editing: dict | None = None      # the protocol open in the editor (a copy)
+        self._armed = None                     # id waiting for "Sure?"
+        self._stamp = None
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(14)
+
+        card, c = _Card()
+        head = QHBoxLayout()
+        self._count = _Text("", 12, C.WHITE, QFont.Weight.DemiBold)
+        head.addWidget(self._count, 1)
+        add = _GhostButton("+  New protocol")
+        add.clicked.connect(lambda: self.Edit(None))
+        head.addWidget(add)
+        black = _GhostButton("Black (go dark)")
+        black.clicked.connect(self.AddBlack)
+        head.addWidget(black)
+        c.addLayout(head)
+        c.addWidget(_Hint('Say "protocol black" or "code black" and its steps run at once, with no model in '
+                          'between. "Protocol black off" puts back what it changed. With your phone linked, '
+                          'Ryu has the same list, and steps marked Phone or Both run there too.'))
+        self._note = _Text("", 9, C.TEXT_MED, wrap=True)
+        self._note.hide()
+        c.addWidget(self._note)
+        lay.addWidget(card)
+
+        self._edit_card, self._edit = _Card()
+        self._edit_card.hide()
+        lay.addWidget(self._edit_card)
+
+        card, self._list = _Card()
+        self._list.setSpacing(2)
+        lay.addWidget(card)
+        lay.addWidget(_Hint("Kept on this computer in Config/Protocols.json. Needs Fast commands on "
+                            "(⚙ › Brain) to run without the model."))
+        self.Refresh()
+        # Changes from the phone show up while the page is open.
+        self._tmr = QTimer(self)
+        self._tmr.timeout.connect(self.RefreshIfChanged)
+        self._tmr.start(2500)
+
+    def Say(self, text: str) -> None:
+        self._note.setText(text)
+        self._note.setVisible(bool(text))
+
+    def RefreshIfChanged(self) -> None:
+        from System import Protocols as P
+        try:
+            st = P.FILE.stat().st_mtime
+        except OSError:
+            st = None
+        if st != self._stamp and self._editing is None:
+            self.Refresh()
+
+    def Refresh(self) -> None:
+        from System import Protocols as P
+        try:
+            self._stamp = P.FILE.stat().st_mtime
+        except OSError:
+            self._stamp = None
+        self._armed = None
+        lst = P.All()
+        self._count.setText(f"{len(lst)} protocol{'s' if len(lst) != 1 else ''}" if lst else "No protocols yet")
+        _ClearLayout(self._list)
+        if not lst:
+            self._list.addWidget(_Text("Make one above, or ask: \"make a protocol called black: volume 0, "
+                                       "notifications off, lock the PC\".", 9, C.TEXT_MED, wrap=True))
+            return
+        for i, p in enumerate(lst):
+            if i:
+                line = QFrame()
+                line.setFixedHeight(1)
+                line.setStyleSheet(f"background: {GLASS_BORDER}; border: none;")
+                self._list.addWidget(line)
+            self._list.addWidget(self.Row(p))
+
+    def Row(self, p: dict) -> QWidget:
+        from System import Protocols as P
+        w = QWidget()
+        w.setStyleSheet("background: transparent;")
+        v = QVBoxLayout(w)
+        v.setContentsMargins(0, 6, 0, 6)
+        v.setSpacing(4)
+        v.addWidget(_Text(P.Title(p), 10, C.TEXT, QFont.Weight.DemiBold))
+        steps = ", ".join(f"{P.Describe(s)} ({P.WHERE_LABELS.get(s.get('on'), 'Both')})" for s in p["steps"])
+        v.addWidget(_Text(steps, 9, C.TEXT_MED, wrap=True))
+        v.addWidget(_Text("Phone and PC" if p.get("both", True) else "This PC only", 8, C.TEXT_DIM))
+        h = QHBoxLayout()
+        h.setSpacing(8)
+        for label, fn in (("Run", lambda _=False, x=p: self.Say(P.Run(x, after_s=0))),
+                          ("Off", lambda _=False, x=p: self.Say(P.Off(x))),
+                          ("Edit", lambda _=False, x=p: self.Edit(x))):
+            b = _GhostButton(label)
+            b.clicked.connect(fn)
+            h.addWidget(b)
+        rm = _GhostButton("Delete")
+        rm.clicked.connect(lambda _=False, x=p, b=rm: self.Delete(x, b))
+        h.addWidget(rm)
+        h.addStretch()
+        v.addLayout(h)
+        return w
+
+    def Delete(self, p: dict, b: QPushButton) -> None:
+        from System import Protocols as P
+        if self._armed == p["id"]:
+            P.Delete(p["id"])
+            self.Refresh()
+            self.Say(f"Deleted {P.Title(p)}.")
+            return
+        self._armed = p["id"]
+        b.setText("Sure?")
+
+    def AddBlack(self) -> None:
+        from System import Protocols as P
+        self.Edit({"id": "", "name": "Black", "both": True, "steps": [
+            {"do": "media_pause", "on": P.BOTH}, {"do": "volume", "value": 0, "on": P.BOTH},
+            {"do": "ringer_silent", "on": P.PHONE}, {"do": "dnd_on", "on": P.BOTH}, {"do": "lock", "on": P.PC}]})
+
+    # ── the editor ──
+    def Edit(self, p: dict | None) -> None:
+        import copy
+        self._editing = copy.deepcopy(p) if p else {"id": "", "name": "", "both": True, "steps": []}
+        self.BuildEditor()
+        self._edit_card.show()
+
+    def Close(self) -> None:
+        self._editing = None
+        self._edit_card.hide()
+        _ClearLayout(self._edit)
+        self.Refresh()
+
+    def BuildEditor(self) -> None:
+        from System import Protocols as P
+        e = self._editing
+        _ClearLayout(self._edit)
+        self._edit.addWidget(_Caption("Change protocol" if e.get("id") else "New protocol"))
+        name = _Input(e.get("name", ""), "Name, e.g. Black")
+        name.textChanged.connect(lambda t: e.__setitem__("name", t))
+        self._edit.addWidget(name)
+        both = ToggleSwitch(bool(e.get("both", True)))
+        both.toggled.connect(lambda on: e.__setitem__("both", on))
+        self._edit.addWidget(_SettingRow("Run on both", "Steps marked Phone or Both also run on the phone, "
+                                                        "through Ryu.", both))
+        self._edit.addWidget(_FieldLabel("Steps, in order"))
+        for i, s in enumerate(e["steps"]):
+            self._edit.addWidget(self.StepRow(i, s))
+        adder = QHBoxLayout()
+        pick = _Dropdown()
+        for a in P.ACTIONS:
+            group = "PC" if a in P.PC_ONLY else "Phone" if a in P.PHONE_ONLY else "Both"
+            pick.addItem(f"{P.LABELS[a]}  ·  {group}", a)
+        adder.addWidget(pick, 1)
+        add = _GhostButton("+  Add step")
+        add.clicked.connect(lambda: self.AddStep(pick.currentData()))
+        adder.addWidget(add)
+        self._edit.addLayout(adder)
+        self._problem = _Text("", 9, C.RED, wrap=True)
+        self._problem.hide()
+        self._edit.addWidget(self._problem)
+        btns = QHBoxLayout()
+        btns.addStretch()
+        cancel = _GhostButton("Cancel")
+        cancel.clicked.connect(self.Close)
+        btns.addWidget(cancel)
+        save = _PrimaryButton("Save")
+        save.clicked.connect(self.SaveEdit)
+        btns.addWidget(save)
+        self._edit.addLayout(btns)
+
+    def StepRow(self, i: int, s: dict) -> QWidget:
+        from System import Protocols as P
+        w = QWidget()
+        w.setStyleSheet("background: transparent;")
+        h = QHBoxLayout(w)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(8)
+        h.addWidget(_Text(f"{i + 1}. {P.LABELS.get(s['do'], s['do'])}", 9, C.TEXT), 1)
+        a = s["do"]
+        if P.Range(a):
+            lo, hi = P.Range(a)
+            box = _Input(str(s.get("value", "")), f"{lo}–{hi}")
+            box.setFixedWidth(80)
+            box.textChanged.connect(lambda t, st=s: st.__setitem__("value", int(t) if t.strip().isdigit() else None))
+            h.addWidget(box)
+        if P.NeedsText(a):
+            hint = {"say": "What to say", "notify": "The note", "open_url": "https://…"}.get(a, "App name")
+            box = _Input(str(s.get("text", "")), hint)
+            box.textChanged.connect(lambda t, st=s: st.__setitem__("text", t))
+            h.addWidget(box, 2)
+        where = _Dropdown()
+        places = [P.PHONE] if a in P.PHONE_ONLY else [P.PC] if a in P.PC_ONLY else list(P.WHERE)
+        for o in places:
+            where.addItem(P.WHERE_LABELS[o], o)
+        where.setCurrentIndex(max(0, where.findData(s.get("on", P.DefaultOn(a)))))
+        where.setFixedWidth(100)
+        where.currentIndexChanged.connect(lambda _i, st=s, d=where: st.__setitem__("on", d.currentData()))
+        h.addWidget(where)
+        for label, d in (("↑", -1), ("↓", 1)):
+            b = _GhostButton(label)
+            b.setFixedWidth(34)
+            b.clicked.connect(lambda _=False, j=i, dd=d: self.MoveStep(j, dd))
+            h.addWidget(b)
+        rm = _GhostButton("✕")
+        rm.setFixedWidth(34)
+        rm.clicked.connect(lambda _=False, j=i: self.RemoveStep(j))
+        h.addWidget(rm)
+        return w
+
+    def AddStep(self, action: str) -> None:
+        from System import Protocols as P
+        if not action or len(self._editing["steps"]) >= P.MAX_STEPS:
+            return
+        step = {"do": action, "on": P.DefaultOn(action)}
+        if P.Range(action):
+            step["value"] = {"volume": 0, "brightness": 20, "wait": 5, "focus": 60}[action]
+        if P.NeedsText(action):
+            step["text"] = ""
+        self._editing["steps"].append(step)
+        self.BuildEditor()
+
+    def MoveStep(self, i: int, d: int) -> None:
+        st = self._editing["steps"]
+        j = i + d
+        if 0 <= j < len(st):
+            st[i], st[j] = st[j], st[i]
+            self.BuildEditor()
+
+    def RemoveStep(self, i: int) -> None:
+        self._editing["steps"].pop(i)
+        self.BuildEditor()
+
+    def SaveEdit(self) -> None:
+        from System import Protocols as P
+        e = dict(self._editing)
+        e["id"] = e.get("id") or P.NewId()
+        cleaned = P.Clean({**e, "updated": 0})
+        problem = P.Problem(cleaned, P.All()) if cleaned else "Couldn't read it."
+        if problem:
+            self._problem.setText(problem)
+            self._problem.show()
+            return
+        saved = P.Save(cleaned)
+        self.Close()
+        self.Say(f'Saved. Say "{P.Title(saved)}" to run it.')
+
+
 class MemoryPage(QWidget):
     """What the assistant remembers about you: search it, filter it, teach it
     something, and make it forget."""
@@ -6598,6 +6851,7 @@ class MainWindow(QMainWindow):
             ("voice", "♪", "Voice & audio", self.BuildVoicePage),
             ("look", "◐", "Look & name", lambda p: LookPage(self, p)),
             ("memory", "◉", "Memory", lambda p: MemoryPage(self._assistant_name, p)),
+            ("protocols", "◆", "Protocols", lambda p: ProtocolsPage(p)),
             ("plugins", "⊞", "Plugins", self.BuildPluginsPage),
             ("usage", "▤", "Usage", lambda p: UsagePage(p)),
             ("system", "▣", "System", lambda p: SystemPage(p)),

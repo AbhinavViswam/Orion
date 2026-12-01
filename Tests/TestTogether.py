@@ -193,10 +193,14 @@ class TestOneMemory(_Base):
 
     def TestFullOfferOnConnectAndBack(self):
         self.memory["identity"]["name"] = {"value": "Abhi", "updated": "2026-10-01"}
-        T.SetState(tombstones={"notes/old": "2026-10-29T10:00:00"})
+        # A day old: tombstones over 30 days are dropped (a fixed date here ran out on 2026-11-28).
+        from datetime import datetime, timedelta
+        T.SetState(tombstones={"notes/old": (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S")})
         self.t.OnConnected()
-        kind, f = self.sent[-1]
-        self.assertEqual([k for k, _ in self.sent], ["privacy", "memory_request", "memory_offer"])   # in this order
+        kind, f = self.sent[2]
+        # In this order; the protocols list goes last (System/Protocols.py).
+        self.assertEqual([k for k, _ in self.sent], ["privacy", "memory_request", "memory_offer", "protocols_sync"])
+        self.assertTrue(self.sent[3][1]["first"])
         self.assertTrue(self.sent[0][1]["follows"])
         self.assertEqual((kind, f["first"]), ("memory_offer", True))
         self.assertEqual([(i["key"], i.get("deleted", False), i["source"]) for i in f["items"]],

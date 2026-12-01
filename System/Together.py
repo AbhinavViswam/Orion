@@ -37,7 +37,7 @@ NAMESPACE = "phone_link"
 SWITCHES = {"phone_listening": "one_voice", "phone_idle": "one_voice", "phone_call": "call_quiet",
             "briefing_handoff": "one_briefing", "briefing_done": "one_briefing", "phone_state": "phone_state",
             "activity": "activity", "home": "home", "memory_offer": "memory", "memory_request": "memory",
-            "privacy": "privacy"}
+            "privacy": "privacy", "protocols_sync": "protocols", "protocol_run": "protocols"}
 
 LOW_BATTERY = 15
 GOODNIGHT = re.compile(r"\bgood\s*night\b|\bgoodnite\b|\bnight night\b", re.I)
@@ -277,6 +277,10 @@ class Together:
         self._offered: dict[str, str] = {}
         self.talk = None                          # System/Talk.py: talking out loud with Ryu
         self.left_home_at = 0.0
+        self._protocols_due = False
+        from System import Protocols
+        Protocols.SetPhone(self.TellProtocolRun)
+        Protocols.OnEdit(self._ProtocolEdited)
 
     def Start(self) -> None:
         """Every half minute: offer memory items Orion learned (after the first sync)."""
@@ -287,6 +291,9 @@ class Together:
                     self.OfferChanges()
                 except Exception as e:
                     print(f"[Together] memory offer failed: {e}")
+                if self._protocols_due:
+                    self._protocols_due = False
+                    self.OfferProtocols(now=True)
         threading.Thread(target=Loop, name="Together", daemon=True).start()
 
     @staticmethod
@@ -502,6 +509,59 @@ class Together:
         else:
             self.SendLater("privacy", **fields)
 
+    # Protocols (System/Protocols.py): one list on both, and "both" ones run on both
+    def On_protocols_sync(self, ev) -> None:
+        from System import Protocols
+        n, behind = Protocols.Merge(ev.get("protocols") or [])
+        if n:
+            try:
+                self.live.ui.WriteLog(f"SYS: Protocols synced with your phone — {n} updated")
+            except Exception:
+                pass
+        if behind or ev.get("first"):
+            self.OfferProtocols()
+
+    def On_protocol_run(self, ev) -> None:
+        from System import Protocols
+        if not Protocols.PluginOn():
+            return
+        p = Protocols.Find(str(ev.get("name") or ""), str(ev.get("pid") or ""))
+        if p is None:
+            print("[Together] the phone ran a protocol Orion doesn't have")
+            return
+        if ev.get("off"):
+            line = Protocols.Off(p, from_phone=True)
+        else:
+            line = Protocols.Run(p, from_phone=True)
+        try:
+            self.live.ui.WriteLog(f"SYS: From your phone — {line}")
+        except Exception:
+            pass
+
+    def OfferProtocols(self, now: bool = False) -> None:
+        if not On("protocols"):
+            return
+        from System import Protocols
+        if now:
+            self.send("protocols_sync", protocols=Protocols.Everything(), first=False)
+        else:
+            self.SendLater("protocols_sync", protocols=Protocols.Everything(), first=False)
+
+    def TellProtocolRun(self, p: dict, off: bool) -> None:
+        if On("protocols"):
+            self.SendLater("protocol_run", pid=p["id"], name=p["name"], off=bool(off))
+
+    def _ProtocolEdited(self) -> None:
+        """An edit here: to the phone at once; if that fails, again with the half-minute loop."""
+        if not On("protocols"):
+            return
+        from System import Protocols
+
+        def Send():
+            if not self.send("protocols_sync", protocols=Protocols.Everything(), first=False):
+                self._protocols_due = True
+        threading.Thread(target=Send, daemon=True).start()
+
     def OnConnected(self) -> None:
         """Orion and the phone just found each other through Link: private mode first (so the phone knows it may
         send every kind), then both send their whole memory. Orion asks for the phone's too, since the phone may
@@ -514,6 +574,9 @@ class Together:
                     items = MemoryItems()
                     self._offered = {f"{i['category']}/{NormKey(i['key'])}": i["value"] for i in items}
                 self.send("memory_offer", items=items + Tombstones(), first=True)
+            if On("protocols"):
+                from System import Protocols
+                self.send("protocols_sync", protocols=Protocols.Everything(), first=True)
         self.RunLater(Run)
 
     @staticmethod
