@@ -105,6 +105,14 @@ def Allowed(moment: str, level: str) -> bool:
 
 
 def Night(now: datetime) -> bool:
+    """Quiet hours (System/Routines: one window for the whole app, seeded from 23-07);
+    the old fixed night when routines aren't running."""
+    try:
+        from System.Routines import Desktop
+        if Desktop.Engine() is not None:
+            return Desktop.QuietNow(now)
+    except Exception:
+        pass
     return now.hour >= QUIET_FROM or now.hour < QUIET_TO
 
 

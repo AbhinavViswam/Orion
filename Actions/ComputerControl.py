@@ -282,7 +282,12 @@ def _Press(key: str) -> str:
 def _scroll(direction: str = "down", amount: int = 3) -> str:
     RequirePyautogui()
     vertical   = direction in ("up", "down")
-    clicks     = amount if direction in ("up", "right") else -amount
+    # `amount` is wheel notches. pyautogui counts 1/120 of a notch on Windows
+    # and whole notches elsewhere, so "scroll 3" used to move a Windows page by
+    # nothing (see ComputerSettings.WheelUnits).
+    from Actions.ComputerSettings import WheelUnits
+    units      = WheelUnits(abs(int(amount)))
+    clicks     = units if direction in ("up", "right") else -units
     pyautogui.scroll(clicks) if vertical else pyautogui.hscroll(clicks)
     return f"Scrolled {direction} ×{amount}"
 

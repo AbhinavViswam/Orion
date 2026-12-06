@@ -372,6 +372,15 @@ def reminder(
     if player:
         player.WriteLog(f"[Reminder] ✅ {date_str} {time_str} — {safe_msg[:40]}")
 
+    # Also said aloud when Orion is running then (System/Routines): a one-off routine
+    # beside the OS notification. It waits up to 2 h if Orion is busy, then is skipped.
+    try:
+        from System.Routines import Desktop as _Routines
+        if _Routines.Engine() is not None:
+            _Routines.AddReminder(_Routines.Engine(), message or safe_msg, target_dt.timestamp(), task_name)
+    except Exception as e:
+        print(f"[Reminder] not added to routines (the notification still fires): {e}")
+
     friendly_time = target_dt.strftime("%B %d at %I:%M %p")
     return f"Reminder set for {friendly_time}."
 
@@ -379,7 +388,8 @@ def reminder(
 # ── Tool declaration (auto-discovered by core/action_loader.py) ──────────────
 TOOL = {
     "name": "reminder",
-    "description": "Sets a timed reminder using Task Scheduler.",
+    "description": "Sets a one-off timed reminder: a system notification (Task Scheduler), also said "
+                   "aloud if Orion is running then. For repeating ones use the routines tool.",
     "parameters": {
         "type": "OBJECT",
         "properties": {

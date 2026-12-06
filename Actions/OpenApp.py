@@ -40,9 +40,11 @@ import shutil
 import subprocess
 import threading
 import time
+from typing import Optional
 
 from Interface import AppIdentity
 from Brain import Outcome
+from System import InstalledApps
 from System.LazyImport import LazyModule, installed
 
 _PYAUTOGUI = installed("pyautogui")
@@ -65,13 +67,34 @@ _SEARCH_SETTLE = 0.8
 # ─────────────────────────────────────────────────────────────────────────────
 #  Per-OS launching — no shell on any path
 # ─────────────────────────────────────────────────────────────────────────────
+def FromCatalog(app_name: str) -> Optional[bool]:
+    """Start the program the system's own list of installed programs (Start
+    Menu + Store apps; System/InstalledApps.py) has under this name: True
+    started, False listed but would not start, None not in the list (or no list
+    could be read)."""
+    app = InstalledApps.Find(app_name)
+    if app is None:
+        return None
+    print(f"[open_app] {app_name!r} is {app.name!r} in the system's list")
+    return InstalledApps.Launch(app)
+
+
+def LastResort(app_name: str) -> bool:
+    """The desktop's search box - ONLY when the system's list of programs could
+    not be read at all. With a list, a name it does not have is not a program
+    here, and the search box would turn it into a WEB search (Enter opened the
+    browser on "calculatorapp.exe" in Mark-LVIII's beta)."""
+    if InstalledApps.Catalog():
+        return False
+    return DesktopSearch(app_name)
+
+
 def DesktopSearch(app_name: str) -> bool:
     """Type the name into the desktop's own search and press Enter.
 
-    The last resort, and the only one that reaches Store apps, shortcuts and
-    anything else with no executable on PATH. It is also the one that cannot be
-    verified from its own return value — which is fine, because nothing here is
-    trusted on its own any more; the process table decides.
+    Used only when the system's list of installed programs cannot be read (see
+    LastResort). It cannot be verified from its own return value — which is
+    fine, because nothing here is trusted on its own; the process table decides.
     """
     if not _PYAUTOGUI:
         return False
@@ -101,7 +124,9 @@ def LaunchWindows(app_name: str) -> bool:
       2. a URI scheme such as `ms-settings:` — handed to the OS handler with
          os.startfile, which is what the shell would have called anyway,
          without a command line for anything to be appended to.
-      3. the Start Menu, typed like a person would.
+      3. the system's own list of installed programs (Start Menu and Store
+         apps), started the way the Start Menu starts them.
+      4. only when that list cannot be read: the Start Menu, typed.
     """
     # A scheme, not a path: "ms-settings:", "spotify:", "steam://run/...".
     # Known app schemes only: file:, search-ms:, ms-msdt: and friends open
@@ -116,7 +141,7 @@ def LaunchWindows(app_name: str) -> bool:
             return True
         except Exception as exc:
             print(f"[open_app] startfile failed for {app_name!r}: {exc}")
-        return DesktopSearch(app_name)
+        return LastResort(app_name)
 
     # An app name, never a path: which() returns any absolute .exe it is
     # given, and the Start Menu runs a typed path too.
@@ -136,7 +161,10 @@ def LaunchWindows(app_name: str) -> bool:
         except Exception as exc:
             print(f"[open_app] Popen failed for {resolved!r}: {exc}")
 
-    return DesktopSearch(app_name)
+    listed = FromCatalog(app_name)
+    if listed is not None:
+        return listed
+    return LastResort(app_name)
 
 
 # URI schemes that start an application and nothing else.
@@ -177,7 +205,8 @@ def LaunchMacos(app_name: str) -> bool:
         except Exception:
             pass
 
-    return DesktopSearch(app_name)
+    listed = FromCatalog(app_name)
+    return listed if listed is not None else LastResort(app_name)
 
 
 _LINUX_TERMINALS = [
@@ -243,7 +272,8 @@ def LaunchLinux(app_name: str) -> bool:
     except Exception:
         pass
 
-    return DesktopSearch(app_name)
+    listed = FromCatalog(app_name)
+    return listed if listed is not None else LastResort(app_name)
 
 
 _LAUNCHERS = {
@@ -341,7 +371,34 @@ def open_app(parameters=None, response=None, player=None,
     # application the assistant lives inside reports `started` and goes off to
     # launch a second copy of it — seen exactly that way, against a packaged
     # build whose siblings the close guard had just learnt to protect.
+    if not Startable(AppIdentity.LauncherName(spoken)) and not Startable(spoken):
+        # No spelling of it is installed: the name may be in another language
+        # than the system's ("Taschenrechner", "calculadora", "hesap makinesi"),
+        # a nickname or a description. The system's own list decides, before
+        # anything is looked for or started under the wrong name.
+        meant = InstalledApps.FindByMeaning(spoken)
+        if meant is not None:
+            print(f"[open_app] {spoken!r} means {meant.name!r} on this system")
+            spoken = meant.name
+    listed = InstalledApps.Find(spoken)
+    if listed is not None and _SYSTEM == "Windows":
+        # Its window on the taskbar, minimised or behind others, by the name the
+        # system shows for it: a Store app's window belongs to the frame host,
+        # not to its own process, so raising the process misses it. Checked:
+        # done only when it is really in front.
+        raised = RaiseListed(listed.name)
+        if raised:
+            _log(player, f"ORION: {listed.name} brought to the front.")
+            return Outcome.done("open_app", app=spoken, matched=listed.name,
+                                already_running=True, focused=True, verified=True)
     existing = AppIdentity.running(spoken, include_self=True)
+    if existing and listed is not None:
+        # The system lists a program by this name, so "already running" means
+        # THAT program's process - not any window whose title has the words in
+        # it ("system settings" must not raise a browser tab titled so).
+        variants = AppIdentity.SpellingVariants(spoken)
+        existing = [m for m in existing
+                    if any(AppIdentity.Score(q, m.name, []) > 0 for q in variants)]
     if existing:
         best = existing[0]
         # ALREADY RUNNING IS NOT ALREADY DONE.
@@ -382,6 +439,17 @@ def open_app(parameters=None, response=None, player=None,
               f"app that is only in the tray.")
 
     launcher_name = AppIdentity.LauncherName(spoken)
+    if not Startable(launcher_name) and not Startable(spoken):
+        # Said now, not twelve seconds later, so the model can pick a listed
+        # program or ask - never open a different program in its place.
+        near = InstalledApps.Closest(spoken)
+        return Outcome.failed(
+            "open_app", f"no program called {spoken!r} is installed here"
+            + (f"; the closest names the system lists: {', '.join(near)}" if near else "")
+            + ". Never open a different program instead. If the user named it in "
+              "their own language, try once more with the name the program has "
+              "on this system (usually its English name); otherwise tell the user",
+            app=spoken)
     before = AppIdentity.Snapshot()
     _log(player, f"ORION: Opening {spoken}…")
 
@@ -396,6 +464,43 @@ def open_app(parameters=None, response=None, player=None,
     # a request made in Turkish came back in English, padded with an offer
     # nobody had made. The model writes the sentence, in the user's language.
     return Outcome.started("open_app", app=spoken)
+
+
+def Startable(name: str) -> bool:
+    """Can this name be started at all: on the PATH, an app URI scheme, in the
+    system's list of programs - or no list could be read (then the desktop's
+    search is still tried, as before)."""
+    if not name or _LooksLikePath(name):
+        return False
+    if shutil.which(name):
+        return True
+    scheme, _, _rest = name.partition(":")
+    if ":" in name and scheme.lower() in _APP_SCHEMES:
+        return True
+    if _SYSTEM == "Linux" and name in ("x-terminal-emulator", "gnome-terminal", "terminal"):
+        return True
+    if _SYSTEM == "Darwin":
+        return True                    # `open -a` knows names the folders do not show
+    return not InstalledApps.Catalog() or InstalledApps.Find(name) is not None
+
+
+def RaiseListed(name: str) -> bool:
+    """Bring forward a taskbar window of the program the system lists as
+    `name` (never Orion's own). -> it is in front now, read back."""
+    try:
+        from Actions import WindowControl
+        own_pids, own_hwnds = WindowControl.OwnWindows()
+        want = AppIdentity.fold(name)
+        for row in WindowControl.NotOurs(WindowControl.TaskbarWindows(), own_pids, own_hwnds):
+            if want not in (AppIdentity.fold(WindowControl.Label(row)),
+                            AppIdentity.fold(str(row.get("product") or ""))):
+                continue
+            ok, _said = WindowControl._WinDo("focus", row["hwnd"])
+            if ok:
+                return True
+    except Exception as exc:
+        print(f"[open_app] the taskbar window could not be raised: {exc}")
+    return False
 
 
 # ── Tool declaration (auto-discovered by core/action_loader.py) ──────────────
@@ -431,7 +536,10 @@ TOOL = {
                     "'wp' or 'whats' is 'WhatsApp', 'ig' is 'Instagram', 'vs "
                     "code' is 'Visual Studio Code'. A two-letter fragment "
                     "matches the wrong program - 'wp' finds WPS Office. Any "
-                    "application on the machine works; there is no fixed list."
+                    "application on the machine works (Start Menu and Store "
+                    "apps included); a name in another language is matched to "
+                    "the installed list by meaning. If the tool says it is not "
+                    "installed, never open a different program instead."
                 ),
             }
         },

@@ -52,10 +52,12 @@ class ProactiveEngine:
         memory:       dict,
         monitors:     list[str] | None = None,
         recent_turns: list[str] | None = None,
+        focuses:      list[str] | None = None,
     ) -> str:
         """
         Build a context snapshot for Gemini.
-        Rotates through three focus areas so proactive messages don't repeat.
+        Rotates through the focus areas so proactive messages don't repeat.
+        `focuses`: the check-in routine's own subjects (System/Routines); None = the three below.
         """
         from Brain.Memory import FormatMemoryForPrompt
 
@@ -89,6 +91,8 @@ class ProactiveEngine:
                 "Focus on something genuinely interesting or useful — "
                 "a fact, a suggestion, or a question based on what you know about this person."
             )
+        if focuses:
+            focus = str(focuses[self._rotation % len(focuses)])
 
         # Optional: monitored topics context
         monitor_ctx = ""

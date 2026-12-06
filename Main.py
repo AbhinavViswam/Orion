@@ -394,9 +394,11 @@ TOOL_DECLARATIONS = [
         "name": "shutdown_orion",
         "description": (
             "Shuts down the assistant completely. "
-            "Call this when the user expresses intent to end the conversation, "
-            "close the assistant, say goodbye, or stop Orion. "
-            "The user can say this in ANY language."
+            "Call this ONLY when the user explicitly tells Orion to quit, close, exit or shut down "
+            "('shut down Orion', 'close yourself', 'exit'), in any language. "
+            "A goodbye, a thank-you or 'that's all' / 'that's it' / 'good night' is NOT a request "
+            "to shut down: answer it briefly and stay running. "
+            "Closing another program is close_app, never this."
         ),
         "parameters": {
             "type": "OBJECT",
@@ -407,9 +409,10 @@ TOOL_DECLARATIONS = [
         "name": "save_memory",
         "description": (
             "Save an important personal fact about the user to long-term memory. "
-            "Call this silently whenever the user reveals something worth remembering: "
+            "Call this silently whenever the user STATES something lasting about their own life: "
             "name, age, city, job, preferences, hobbies, relationships, projects, or future plans. "
-            "Do NOT call for: weather, reminders, searches, or one-time commands. "
+            "Do NOT call for: weather, reminders, searches, or one-time commands — nor for a question "
+            "the user asked, a greeting, small talk or a request: none of those is a fact about them. "
             "Do NOT announce that you are saving — just call it silently. "
             "Values must be in English regardless of the conversation language."
         ),
@@ -684,6 +687,14 @@ class OrionLive:
         self.ui.get_plugin_settings = self._plugin_registry.SettingsSchemas  # ⚙ settings tab
         self.ui.request_say = self.PluginSay   # plugins: mid-task speech channel
 
+        # Background tasks (System/Tasks): results are said once nobody is talking; interrupted tasks resume.
+        try:
+            from System import Tasks as _Tasks
+            _Tasks.Attach(self.ui, quiet=lambda: not self._is_speaking and not self.TailActive()
+                          and time.monotonic() - self._last_user_speech >= 4)
+        except Exception as e:
+            print(f"[Tasks] background tasks unavailable: {e}")
+
         # Ryu Link (phone): connects in the background if Orion has been paired; never blocks or fails startup.
         try:
             from System.PhoneTasks import PhoneTasks
@@ -726,6 +737,29 @@ class OrionLive:
         self._clipboard.Start()
         CrashWatch.SetAnnouncer(
             lambda spoken, note: self.SayAside(spoken, note, "CRASH") if GetCrashAlertsEnabled() else None)
+
+        # Routines (System/Routines): briefing, check-in, news watch, reminders and the user's own.
+        # If they can't load, _routines stays None and the old fixed schedules run instead.
+        self._routines = None
+        try:
+            from System.Routines import Desktop as _RoutinesDesktop
+            from System.Routines.Host import OrionHost
+            self._routines = _RoutinesDesktop.Attach(OrionHost(self), log=print)
+        except Exception as e:
+            print(f"[Routines] unavailable, using the fixed schedules: {e}")
+
+    def RoutineBriefing(self, options: dict) -> None:
+        """The Opening briefing routine (thread-safe). Keeps the phone's one-briefing-a-day rule."""
+        loop = self._loop
+        if not self.session or loop is None:
+            raise RuntimeError("Orion is not connected")
+        if self._together is not None and not self._together.ShouldBrief():
+            print("[Routines] briefing skipped: the phone gave today's")
+            return
+        self._briefing_sent = True
+        _Watch(asyncio.run_coroutine_threadsafe(self.SendStartupBriefing(options), loop), "briefing")
+        if self._together is not None:
+            self._together.Briefed()
 
     def SayAside(self, spoken: str, note: str = "", tag: str = "NOTE") -> None:
         """A watcher's offer, handed to the brain (Gemini Live or the local
@@ -1536,7 +1570,8 @@ class OrionLive:
             category = args.get("category", "notes")
             key      = args.get("key", "")
             value    = args.get("value", "")
-            if key and value:
+            # A question is never a fact about the user, however it got routed here.
+            if key and value and not str(value).strip().endswith("?"):
                 UpdateMemory({category: {key: {"value": value}}})
                 print(f"[Memory] 💾 save_memory: {category}/{key} = {value}")
             if not self.ui.muted:
@@ -2279,8 +2314,11 @@ class OrionLive:
 
     # ── Morning briefing ────────────────────────────────────────────────────────
 
-    async def SendStartupBriefing(self) -> None:
+    async def SendStartupBriefing(self, options: dict | None = None) -> None:
         """
+        `options`: the Opening briefing routine's (System/Routines): news on/off, its
+        topic, and anything the user added (`extra`). None = the routine's own, else as always.
+
         Two-phase briefing optimized for speed:
           Phase 1 — instant greeting (no tools) → speech starts in <1s
           Phase 2 — news pre-fetched in a background thread while Phase 1 plays,
@@ -2301,7 +2339,17 @@ class OrionLive:
 
         # Start fetching news immediately — runs in parallel while phase 1 plays
         loop = asyncio.get_event_loop()
-        news_future = loop.run_in_executor(None, _fetch_news_sync, "top world news today")
+        if options is None:
+            try:
+                from System.Routines import Desktop as _RoutinesDesktop
+                options = _RoutinesDesktop.BuiltinOptions("briefing")
+            except Exception:
+                options = None
+        options   = options or {}
+        want_news = options.get("news", True) is not False
+        topic     = str(options.get("news_topic") or "").strip() or "top world news today"
+        extra     = str(options.get("extra") or "").strip()
+        news_future = loop.run_in_executor(None, _fetch_news_sync, topic) if want_news else None
 
         await asyncio.sleep(0.3)
         if not self.session:
@@ -2333,7 +2381,8 @@ class OrionLive:
             )
 
         p1 = (
-            f"Greet the user warmly, mention it is {time_str}, and say you are fetching today's news now.{session_clause} "
+            f"Greet the user warmly, mention it is {time_str}"
+            f"{', and say you are fetching the news now' if want_news else ''}.{session_clause} "
             f"Keep it to 2 short sentences max. Do not call any tools.{lang_clause}{name_clause}"
         )
 
@@ -2346,6 +2395,8 @@ class OrionLive:
             turn_complete=True,
         )
         print("[ORION] Briefing phase 1 (greeting) sent.")
+        if not want_news and not extra:
+            return
 
         # ── Phase 2: fire as soon as Phase 1 audio is done ───────────────────
         async def DeliverNews():
@@ -2356,7 +2407,7 @@ class OrionLive:
 
                 # Wait for news fetch (already running) and Phase 1 turn-complete
                 # in parallel — whichever takes longer determines the wait time
-                news_done   = asyncio.wrap_future(news_future)
+                news_done   = asyncio.wrap_future(news_future) if news_future else None
                 turn_waited = False
                 if self._turn_done_event:
                     try:
@@ -2374,11 +2425,13 @@ class OrionLive:
                 else:
                     await asyncio.sleep(1.0)
 
-                try:
-                    news_text = await asyncio.wait_for(news_done, timeout=8.0)
-                except Exception as e:
-                    self.ui.WriteLog(f"SYS: News fetch timed out/failed: {e!r}")
-                    news_text = ""
+                news_text = ""
+                if news_done is not None:
+                    try:
+                        news_text = await asyncio.wait_for(news_done, timeout=8.0)
+                    except Exception as e:
+                        self.ui.WriteLog(f"SYS: News fetch timed out/failed: {e!r}")
+                        news_text = ""
 
                 if not self.session:
                     return
@@ -2386,14 +2439,21 @@ class OrionLive:
                 failed = (not news_text) or news_text.startswith(
                     ("No news found", "Search failed", "Please provide")
                 )
-                if not failed:
+                # What the user added to the briefing (routines tool: extra) may use tools.
+                extra_clause = (f"\n\nThen also do this, which the user asked to be part of their "
+                                f"briefing: {extra} — you may use tools for it." if extra else "")
+                no_tools = "" if extra else " Do not call any tools."
+                if not want_news:
+                    p2 = (f"[BRIEFING] The user asked for this to be part of their briefing: "
+                          f"{extra} — do it now, using tools if it needs them.{lang_str}")
+                elif not failed:
                     # Show on UI content panel immediately
-                    self.ui.ShowContent("NEWS — top world news today", news_text)
+                    self.ui.ShowContent(f"NEWS — {topic}", news_text)
 
                     p2 = (
-                        f"[BRIEFING] Here are today's top news headlines:\n{news_text}\n\n"
+                        f"[BRIEFING] Here are today's news headlines ({topic}):\n{news_text}\n\n"
                         "Pick ONE headline, summarise it in one sentence, then say the full list "
-                        f"is displayed on screen. Do not call any tools.{lang_str}"
+                        f"is displayed on screen.{no_tools}{extra_clause}{lang_str}"
                     )
                 else:
                     self.ui.WriteLog(
@@ -2401,7 +2461,7 @@ class OrionLive:
                     )
                     p2 = (
                         "News headlines could not be fetched right now. "
-                        f"Let the user know briefly.{lang_str}"
+                        f"Let the user know briefly.{extra_clause}{lang_str}"
                     )
 
                 await self.session.send_client_content(
@@ -2967,8 +3027,10 @@ class OrionLive:
                     tg.create_task(self.ReceiveAudio())
                     tg.create_task(self.PlayAudio())
                     tg.create_task(self.RunSystemMonitor())
-                    tg.create_task(self.RunBackgroundMonitor())
-                    tg.create_task(self.RunProactiveMode())
+                    if self._routines is None:
+                        # Routines did not load: the fixed schedules they replaced.
+                        tg.create_task(self.RunBackgroundMonitor())
+                        tg.create_task(self.RunProactiveMode())
 
                     # Bring a local engine's speech model up before anybody
                     # speaks. Measured: without it the FIRST sentence waits 8.9
@@ -2981,7 +3043,11 @@ class OrionLive:
                         tg.create_task(self.WatchGeminiBack())
 
                     # Morning briefing — fires once per process launch (if enabled).
-                    if (not self._briefing_sent and GetBriefEnabled()
+                    # With routines it is the "Opening briefing" routine (RoutineBriefing):
+                    # first connect only, same phone rule.
+                    if self._routines is not None:
+                        self._routines.SessionStarted()
+                    elif (not self._briefing_sent and GetBriefEnabled()
                             and (self._together is None or self._together.ShouldBrief())):
                         self._briefing_sent = True
                         tg.create_task(self.SendStartupBriefing())

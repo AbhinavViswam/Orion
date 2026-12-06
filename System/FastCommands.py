@@ -145,7 +145,7 @@ def _Time(t: str) -> Optional[Match]:
     return None
 
 
-_VOLUME_WORDS = ("turn", "the", "volume", "sound", "audio", "it", "a", "bit", "little", "up", "down",
+_VOLUME_WORDS = ("turn", "the", "volume", "sound", "audio", "it", "a", "bit", "little", "up", "down", "by",
                  "set", "to", "make", "increase", "decrease", "raise", "lower", "reduce", "more",
                  "percent", "level", "at", "put", "change", "louder", "quieter", "softer")
 
@@ -155,7 +155,11 @@ def _Volume(t: str) -> Optional[Match]:
              "mute sound", "mute volume", "mute the computer", "mute the pc", "silence",
              "unmute", "unmute it", "unmute the sound", "unmute the volume", "unmute audio",
              "toggle mute"):
-        return _Settings("mute", "Unmuted." if t.startswith("unmute") else "Muted.")
+        if t.startswith("unmute"):
+            return _Settings("unmute", "Unmuted.")              # sets the state; never a toggle
+        if t == "toggle mute":
+            return _Settings("toggle_mute", "Done.")
+        return _Settings("mute", "Muted.")
     words = set(t.split())
     if not words & {"volume", "sound", "audio", "louder", "quieter", "softer"}:
         return None
@@ -166,7 +170,12 @@ def _Volume(t: str) -> Optional[Match]:
     _down = {"down", "decrease", "lower", "reduce", "quieter", "softer"}
     if pct is not None:
         if words & (_up | _down):
-            return None                               # "up by 10"? the model can work that out
+            # "Up BY 20" is a step; "up 20" alone could be a level - the model decides that.
+            if "by" in words:
+                if words & _up:
+                    return _Settings("volume_up", f"Volume up {pct}.", pct)
+                return _Settings("volume_down", f"Volume down {pct}.", pct)
+            return None
         return _Settings("volume_set", f"Volume {pct}%.", pct)
     if words & {"up", "increase", "raise", "louder", "more"}:
         return _Settings("volume_up", "Volume up.")
@@ -175,7 +184,7 @@ def _Volume(t: str) -> Optional[Match]:
     return None
 
 
-_BRIGHT_WORDS = ("turn", "the", "screen", "brightness", "display", "it", "a", "bit", "little", "up",
+_BRIGHT_WORDS = ("turn", "the", "screen", "brightness", "display", "it", "a", "bit", "little", "up", "by",
                  "down", "set", "to", "make", "increase", "decrease", "raise", "lower", "reduce",
                  "more", "brighter", "dimmer", "dim", "percent", "level", "at", "put", "change")
 
@@ -186,6 +195,17 @@ def _Brightness(t: str) -> Optional[Match]:
         return None
     if _Strip(t, _BRIGHT_WORDS + tuple(_NUMBER_WORDS)).strip(" 0123456789"):
         return None
+    pct = _Percent(t)
+    _up = {"up", "increase", "raise", "brighter", "more"}
+    _down = {"down", "decrease", "lower", "reduce", "dimmer", "dim"}
+    if pct is not None:
+        if words & (_up | _down):
+            if "by" in words:
+                if words & _up:
+                    return _Settings("brightness_up", f"Brighter by {pct}.", pct)
+                return _Settings("brightness_down", f"Dimmer by {pct}.", pct)
+            return None
+        return _Settings("brightness_set", f"Brightness {pct}%.", pct)
     if words & {"up", "increase", "raise", "brighter", "more"}:
         return _Settings("brightness_up", "Brighter.")
     if words & {"down", "decrease", "lower", "reduce", "dimmer", "dim"}:
@@ -212,15 +232,9 @@ _Add("lock_screen", "Locking.", "lock", "lock the screen", "lock screen", "lock 
 _Add("show_desktop", "Desktop.", "show desktop", "show the desktop", "show my desktop",
      "go to desktop", "go to the desktop", "minimize everything", "minimise everything",
      "minimize all", "minimise all")
-_Add("minimize", "Minimised.", "minimize", "minimise", "minimize this", "minimise this",
-     "minimize the window", "minimise the window", "minimize this window", "minimise this window")
-_Add("maximize", "Maximised.", "maximize", "maximise", "maximize this", "maximise this",
-     "maximize the window", "maximise the window", "maximize this window", "maximise this window")
 _Add("close_window", "Closed.", "close this window", "close the window", "close window")
 _Add("full_screen", "Full screen.", "full screen", "fullscreen", "go full screen", "make it full screen",
      "make this full screen")
-_Add("snap_left", "Snapped left.", "snap left", "snap it left", "snap this left", "snap to the left")
-_Add("snap_right", "Snapped right.", "snap right", "snap it right", "snap this right", "snap to the right")
 _Add("switch_window", "Switched.", "switch window", "switch windows", "next window", "alt tab")
 _Add("task_manager", "Task Manager.", "open task manager", "task manager", "show task manager")
 _Add("open_settings", "Settings.", "open settings", "open windows settings", "open system settings",
@@ -242,19 +256,123 @@ _Add("scroll_down", "", "scroll down", "scroll down a bit")
 _Add("scroll_up", "", "scroll up", "scroll up a bit")
 _Add("scroll_top", "", "scroll to the top", "go to the top", "top of the page")
 _Add("scroll_bottom", "", "scroll to the bottom", "go to the bottom", "bottom of the page")
-_Add("play_pause", "", "pause", "play", "resume", "pause the video", "play the video",
+# The media key, not the space bar: it reaches the player without focusing it
+# (the space bar went to whatever was in front - often Orion's own window).
+_Add("media_play_pause", "", "pause", "play", "resume", "pause the video", "play the video",
      "pause the music", "play the music", "resume the music", "resume the video", "pause it",
-     "play it", "pause video", "pause music", "play pause")
+     "play it", "pause video", "pause music", "play pause", "pause the song", "play the song",
+     "resume the song", "resume playing", "resume playback")
+_Add("media_next", "Next.", "next song", "next track", "skip song", "skip this song", "skip the song",
+     "skip track", "skip this track", "play the next song", "play next song", "next video")
+_Add("media_previous", "Previous.", "previous song", "previous track", "last song", "play the previous song",
+     "play previous song", "go back a song", "previous video")
 _Add("sleep_display", "Screen off.", "turn off the screen", "turn off the display", "screen off",
      "turn the screen off", "turn the display off", "sleep the display")
 
 
+# Keys worth repeating: "zoom in three times", "next tab twice", "skip 2 songs" is not here.
+_REPEATABLE = {"zoom_in", "zoom_out", "next_tab", "prev_tab", "go_back", "go_forward",
+               "close_tab", "new_tab", "media_next", "media_previous"}
+_TIMES_WORDS = {"twice": 2, "thrice": 3, "two times": 2, "three times": 3, "four times": 4,
+                "five times": 5, "once": 1}
+
+
 def _Phrase(t: str) -> Optional[Match]:
+    times = 1
+    m = re.fullmatch(r"(.+?) (\d{1,2}) times", t)
+    if m:
+        t, times = m.group(1), int(m.group(2))
+    else:
+        for words, n in _TIMES_WORDS.items():
+            if t.endswith(" " + words):
+                t, times = t[: -len(words) - 1], n
+                break
     hit = _PHRASES.get(t)
     if hit is None:
         return None
     action, reply = hit
+    if times != 1:
+        if action not in _REPEATABLE or not 1 <= times <= 20:
+            return None
+        hit = _Settings(action, reply or "Done.")
+        hit.args["times"] = str(times)
+        return hit
     return _Settings(action, reply or "Done.")
+
+
+# scroll by notches: "scroll down 3", "scroll up 5 notches".
+def _Scroll(t: str) -> Optional[Match]:
+    m = re.fullmatch(r"scroll (up|down) (?:by )?(\d{1,2})(?: (?:notches|notch|clicks|times|lines))?", t)
+    if not m:
+        return None
+    return _Settings(f"scroll_{m.group(1)}", "", int(m.group(2)))
+
+
+# window_control: the named app's windows, or the frontmost one that is not Orion's.
+_THIS = {"", "this", "it", "this window", "the window", "window", "this app", "the app", "current window",
+         "the current window", "everything"}
+_MONITOR_WORDS = {"next": "next", "other": "next", "second": "2", "previous": "previous", "first": "1",
+                  "third": "3", "left": "previous", "right": "next"}
+
+
+def _AppName(name: str) -> Optional[str]:
+    """The app part of a window command: '' for 'this window', None when it is
+    not just an app's name (the model handles those)."""
+    name = re.sub(r"^(the|a|an) ", "", name.strip())
+    name = re.sub(r" (app|application|program|window|windows)$", "", name).strip()
+    if name in _THIS:
+        return ""
+    if name in ("all", "every", "all the", "all my", "all of them", "them"):
+        return None                                       # several windows: the model decides
+    words = name.split()
+    if not words or len(words) > 3:
+        return None
+    if any(w in _NOT_AN_APP for w in words) or "." in name:
+        return None
+    return " ".join(w if w.isupper() else w.capitalize() for w in words)
+
+
+def _Window(t: str) -> Optional[Match]:
+    def Win(action: str, app: str, ok_text: str, **extra) -> Match:
+        args = {"action": action}
+        if app:
+            args["app"] = app
+        args.update(extra)
+        return Match("window_control", args, _Say(ok_text), f"{action.replace('_', ' ')} {app}".strip())
+
+    m = re.fullmatch(r"(minimi[sz]e|maximi[sz]e|restore|unminimi[sz]e)(?: (.+))?", t)
+    if m:
+        app = _AppName(m.group(2) or "")
+        if app is None or t in ("restore", "restore it"):
+            return None                                   # "restore" alone could mean undo
+        action = {"minimi": "minimize", "maximi": "maximize"}.get(m.group(1)[:6], "restore")
+        said = {"minimize": "Minimised.", "maximize": "Maximised.", "restore": "Restored."}[action]
+        return Win(action, app, said)
+    m = re.fullmatch(r"snap(?: (.+?))?(?: to the| to)? (left|right)(?: side| half)?", t)
+    if m:
+        app = _AppName(re.sub(r"\s*\bto( the)?$", "", m.group(1) or ""))
+        if app is None:
+            return None
+        return Win(f"snap_{m.group(2)}", app, f"Snapped {m.group(2)}.")
+    m = re.fullmatch(r"(?:move|put|send) (.+?) to (?:the )?(?:(next|other|second|previous|first|third|left|right) "
+                     r"(?:monitor|screen|display)|(?:monitor|screen|display) (\d))", t)
+    if m:
+        app = _AppName(m.group(1))
+        if app is None:
+            return None
+        where = _MONITOR_WORDS.get(m.group(2) or "", m.group(3) or "next")
+        return Win("move_to_monitor", app, "Moved.", monitor=where)
+    m = re.fullmatch(r"close (?:everything|all|all apps|all the apps|all windows|all other apps|every app|"
+                     r"all programs) (?:except|but) (.+)", t)
+    if m:
+        keep = [k for k in (_AppName(x) for x in re.split(r" and |, ", m.group(1))) if k]
+        if not keep or len(keep) > 3:
+            return None
+        hit = Win("close_others", "", "", keep=keep)
+        hit.reply = lambda r: ("It's waiting for you to confirm on screen." if "CONFIRMATION_PENDING" in r
+                               else _Say("Nothing else is open.")(r))
+        return hit
+    return None
 
 
 # open_app: "open spotify", "launch visual studio code", "start notepad".
@@ -286,7 +404,7 @@ def _OpenApp(t: str) -> Optional[Match]:
     return Match("open_app", {"app_name": pretty}, _Say(f"Opening {pretty}."), f"open {pretty}")
 
 
-_MATCHERS = (_Time, _Volume, _Brightness, _Phrase, _OpenApp)
+_MATCHERS = (_Time, _Volume, _Brightness, _Phrase, _Scroll, _Window, _OpenApp)
 
 
 def _Rule(heard: str, names: tuple[str, ...]) -> Optional[Match]:

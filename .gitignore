@@ -90,3 +90,11 @@ desktop.ini
 logs/
 downloads/
 screenshots/
+
+# Crash reports: tracebacks with local paths and the Windows user name
+Config/Crashes/
+
+# Background tasks (System/Tasks): their checkpoints and pages read, and the reports they write
+Brain/Tasks/
+Reports/
+reports/

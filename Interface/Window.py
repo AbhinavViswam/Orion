@@ -6675,6 +6675,11 @@ class MainWindow(QMainWindow):
         from Brain.Settings import GetBriefEnabled, SaveBriefEnabled
         new_val = not GetBriefEnabled()
         SaveBriefEnabled(new_val)
+        try:                                   # the Opening briefing routine follows the switch
+            from System.Routines import Desktop as RoutinesDesktop
+            RoutinesDesktop.SetBuiltinEnabled("briefing", new_val)
+        except Exception as e:
+            print(f"[Routines] briefing switch not mirrored: {e}")
 
     def TogglePtt(self):
         from Brain.Settings import GetPushToTalkEnabled, SavePushToTalkEnabled
@@ -6984,6 +6989,46 @@ class MainWindow(QMainWindow):
         self._wallpaper_colour = colour or "#29d8ff"     # Blue until it is known
         return self._wallpaper_colour
 
+    def BuildRoutinesCard(self) -> QWidget:
+        """ROUTINES (System/Routines): what is set up, when it next happens, a switch for each.
+        Added, changed and removed by voice ("every weekday at 08:30 tell me the weather")."""
+        from datetime import datetime as _Dt
+        from System.Routines import Desktop as RoutinesDesktop
+        card, c = _Card()
+        c.addWidget(_Caption("Routines"))
+        eng = RoutinesDesktop.Engine()
+        if eng is None:
+            c.addWidget(_Text("Routines aren't running, so the fixed briefing, check-in and news watch are. "
+                              "Ask Orion again after a restart.", 8, C.TEXT_DIM, wrap=True))
+            return card
+        shown = [r for r in eng.List() if r.get("builtin") != "briefing"]   # that one is Morning brief above
+        for r in shown:
+            detail = eng.Describe(r)
+            if r["trigger"]["type"] == "time" and r.get("next_ts"):
+                detail += " · next " + _Dt.fromtimestamp(r["next_ts"]).strftime("%a %d %b %H:%M")
+            if str(r.get("last_result") or "").startswith(("skipped", "failed")):
+                detail += f" · last: {r['last_result'][:60]}"
+            sw = ToggleSwitch(bool(r.get("enabled")))
+
+            def _Switch(on, rid=r["id"], switch=sw):
+                try:
+                    eng.Update(rid, enabled=bool(on))
+                except Exception as e:
+                    self._log.AppendLog(f"ERR: Routine not changed — {e}")
+                    switch.blockSignals(True)
+                    switch.setChecked(not on)
+                    switch.blockSignals(False)
+            sw.toggled.connect(_Switch)
+            c.addWidget(_SettingRow(r["name"], detail, sw))
+        if not shown:
+            c.addWidget(_Text("None yet. Say \"every weekday at 08:30 tell me the weather and my agenda\".",
+                              8, C.TEXT_DIM, wrap=True))
+        quiet = eng.QuietHours()
+        c.addWidget(_SettingRow("Quiet hours", "Check-ins, news watch and talks with Ryu stay silent then; "
+                                "a reminder set for a time still rings. Change it by voice.",
+                                _Text(quiet or "Off", 10, C.TEXT_MED)))
+        return card
+
     def BuildGeneralPage(self, parent):
         from Brain.Settings import GetBriefEnabled, GetPushToTalkEnabled
         from Interface.Hotkey import ChordLabel
@@ -7027,6 +7072,8 @@ class MainWindow(QMainWindow):
         c.addWidget(_SettingRow("Crash alerts", "When part of Orion crashes, it says so and offers a repair. "
                                 "Nothing changes unless you say yes.", crash))
         lay.addWidget(card)
+
+        lay.addWidget(self.BuildRoutinesCard())
 
         card, c = _Card()
         c.addWidget(_Caption("Window"))

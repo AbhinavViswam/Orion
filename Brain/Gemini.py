@@ -259,6 +259,19 @@ def Cool(model: str, seconds: float = _COOLDOWN_SECONDS) -> None:
         _cooldown[model] = time.monotonic() + seconds
 
 
+def IsKeyError(err: str) -> bool:
+    """The API key itself was refused.
+
+    Every Gemini rung shares the key, so no rung is to blame and none may be
+    rested. Before this, a refused key read as "permission" → gone, and every
+    model was set aside for six hours — so a key corrected in the settings kept
+    failing until Orion was restarted. (Port from Mark LVIII.)
+    """
+    low = err.lower()
+    return ("api key not valid" in low or "api_key_invalid" in low
+            or "api key expired" in low or "invalid api key" in low)
+
+
 def IsQuotaError(err: str) -> bool:
     return "429" in err or "RESOURCE_EXHAUSTED" in err
 
@@ -277,8 +290,11 @@ def IsUnavailableError(err: str) -> bool:
 
 
 def IsGoneError(err: str) -> bool:
-    """The model is not there, or not ours to use — a different thing from busy."""
+    """The model is not there, or not ours to use — a different thing from busy.
+    A refused key is never this: it is no model's fault (IsKeyError)."""
     low = err.lower()
+    if IsKeyError(err):
+        return False
     return ("404" in err or "not found" in low or "is not supported" in low
             or "permission" in low or "403" in err)
 
@@ -334,7 +350,12 @@ def api_key(refresh: bool = False) -> str:
             return _cached_key
         try:
             data = json.loads(_KEY_FILE.read_text(encoding="utf-8"))
-            _cached_key = str(data.get("gemini_api_key") or "")
+            new_key = str(data.get("gemini_api_key") or "")
+            if _cached_key is not None and new_key != _cached_key:
+                # What a model answered to the old key says nothing about the new one.
+                with _cool_lock:
+                    _cooldown.clear()
+            _cached_key = new_key
             _cached_key_mtime = mtime
         except Exception:
             _cached_key = _cached_key or ""     # unreadable now: keep the key we had
@@ -788,7 +809,10 @@ def call(contents, tier: str = FAST, config=None,
 
     cl = None
     tried = [m for m in ladder if not Cooling(m)] or list(ladder)
+    key_refused = False
     for model in tried:
+        if key_refused and not model.startswith(PROVIDER_PREFIX):
+            continue
         try:
             if model == LIVE:
                 reply = LiveCall(contents, config, timeout_ms, resolved_key)
@@ -805,6 +829,11 @@ def call(contents, tier: str = FAST, config=None,
             return cl.models.generate_content(**kwargs)
         except Exception as e:
             msg = str(e)
+            if IsKeyError(msg) and not model.startswith(PROVIDER_PREFIX):
+                # Every Gemini rung uses the same key: trying the rest only repeats the refusal.
+                print(f"[Gemini] {model}: the API key was refused — check it in the settings")
+                key_refused = True
+                continue
             if IsQuotaError(msg):
                 Cool(model)
                 print(f"[Gemini] {model}: out of quota — skipping it for "

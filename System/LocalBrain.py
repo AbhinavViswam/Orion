@@ -76,8 +76,12 @@ ON_LOCAL = "I'm on the laptop's own brain for now."
 # (browser, dev agent, flights, code, screen, files processing, messages...) gets LIMITED.
 TOOLS: dict[str, str] = {
     "open_app": "Open an app, website or folder on the laptop.",
-    "computer_settings": "Change the laptop: volume, mute, brightness, pause or play media, windows, "
-                         "screenshots, power and similar. Name the action in 'action'.",
+    "computer_settings": "Change the laptop: volume, mute, brightness, play/pause/next/previous media, "
+                         "screenshots, power and similar. Name the action in 'action'. A level the user "
+                         "names is volume_set / brightness_set; an amount is volume_up/down with value.",
+    "window_control": "An app's windows by its name: minimize, maximize, restore, snap_left, snap_right, "
+                      "focus, move_to_monitor, list; volume = one app's own sound. Leave 'app' out for "
+                      "the window in front.",
     "reminder": "Set a reminder at a date and time.",
     "video_player": "Play a video on Orion's own screen (a YouTube link, a file or a search), or stop it.",
     "save_memory": "Remember a fact about the user.",

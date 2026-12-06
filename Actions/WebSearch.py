@@ -402,7 +402,7 @@ def _WebSearch(
 # ── Tool declaration (auto-discovered by core/action_loader.py) ──────────────
 TOOL = {
     "name": "web_search",
-    "description": "Searches the web. Use for ANY question about current facts, events, prices, or topics — always prefer this over guessing. Modes: 'search' (default), 'news' (latest headlines on a topic), 'research' (deep comprehensive answer), 'price' (product cost lookup), 'compare' (side-by-side comparison of items).",
+    "description": "Searches the web. Use for current facts, news, events, prices, scores, opening hours, and anything that changes or that you would otherwise be guessing at. Not for settled knowledge you already know — a capital, a definition, a translation, a sum, how something works: answer those yourself, and never turn a short answer into a background task. Not for the weather (weather_report). For a quick answer the user is waiting for right now. Long or deep work — 'research X for ten minutes', a thorough report, reading and comparing many sources — or anything to be done later at a set time goes to background_tasks instead. Modes: 'search' (default), 'news' (latest headlines on a topic), 'research' (a fuller answer within this turn; for real multi-source research use background_tasks), 'price' (product cost lookup), 'compare' (side-by-side comparison of items).",
     "parameters": {
         "type": "OBJECT",
         "properties": {
